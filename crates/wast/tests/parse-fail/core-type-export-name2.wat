@@ -1,5 +1,5 @@
-;; Same as core-type-export-name.wat but through a canon built-in's core type
-;; index rather than a canonical ABI option.
+;; Core instances cannot export types, so resolving a `(core type $i "t")`
+;; reference through a core instance export must be an error, not a panic.
 (component
   (core module $m)
   (core instance $i (instantiate $m))

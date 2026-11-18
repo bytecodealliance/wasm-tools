@@ -96,6 +96,18 @@
       "line": 169,
       "filename": "gc.14.wasm",
       "module_type": "binary"
+    },
+    {
+      "type": "module",
+      "line": 179,
+      "filename": "gc.15.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "module",
+      "line": 201,
+      "filename": "gc.16.wasm",
+      "module_type": "binary"
     }
   ]
 }

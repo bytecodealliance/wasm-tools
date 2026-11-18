@@ -42,12 +42,6 @@
       "line": 79,
       "filename": "legacy-indices.6.wasm",
       "module_type": "binary"
-    },
-    {
-      "type": "module",
-      "line": 87,
-      "filename": "legacy-indices.7.wasm",
-      "module_type": "binary"
     }
   ]
 }
