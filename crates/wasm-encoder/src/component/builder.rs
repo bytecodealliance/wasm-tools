@@ -526,6 +526,24 @@ impl ComponentBuilder {
         self.core_funcs.add(Some("thread.available-parallelism"))
     }
 
+    /// Declares a new `array.new-array` intrinsic.
+    pub fn array_new_array(&mut self, dst_ty: u32, src_ty: u32) -> u32 {
+        self.canonical_functions().array_new_array(dst_ty, src_ty);
+        self.core_funcs.add(Some("array.new-array"))
+    }
+
+    /// Declares a new `array.new-memory` intrinsic.
+    pub fn array_new_memory(&mut self, ty: u32, memory: u32) -> u32 {
+        self.canonical_functions().array_new_memory(ty, memory);
+        self.core_funcs.add(Some("array.new-memory"))
+    }
+
+    /// Declares a new `array.new-table` intrinsic.
+    pub fn array_new_table(&mut self, ty: u32, table: u32) -> u32 {
+        self.canonical_functions().array_new_table(ty, table);
+        self.core_funcs.add(Some("array.new-table"))
+    }
+
     /// Declares a new `backpressure.inc` intrinsic.
     pub fn backpressure_inc(&mut self) -> u32 {
         self.canonical_functions().backpressure_inc();
