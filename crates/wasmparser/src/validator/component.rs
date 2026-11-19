@@ -16,10 +16,10 @@ use super::{
 use crate::prelude::*;
 use crate::validator::names::{ComponentName, ComponentNameKind, KebabStr, KebabString};
 use crate::{
-    CanonicalFunction, CanonicalOption, ComponentExternName, ComponentExternalKind,
+    ArrayType, CanonicalFunction, CanonicalOption, ComponentExternName, ComponentExternalKind,
     ComponentOuterAliasKind, ComponentTypeRef, CompositeInnerType, Error, ExternalKind, FuncType,
-    GlobalType, InstantiationArgKind, MemoryType, PackedIndex, RefType, Result, SubType, TableType,
-    TypeBounds, ValType, WasmFeatures, require_feature,
+    GlobalType, InstantiationArgKind, MemoryType, PackedIndex, RefType, Result, StorageType,
+    SubType, TableType, TypeBounds, ValType, WasmFeatures, require_feature,
 };
 use crate::{collections::index_map::Entry, names::ResourceFuncKind};
 use crate::{limits::*, names::AccessorKind};
@@ -1206,10 +1206,14 @@ impl ComponentState {
             CanonicalFunction::ThreadAvailableParallelism { shared } => {
                 self.thread_available_parallelism(shared, types, offset)
             }
-            CanonicalFunction::ArrayNewArray { .. }
-            | CanonicalFunction::ArrayNewMemory { .. }
-            | CanonicalFunction::ArrayNewTable { .. } => {
-                bail!(offset, "`array.new_*` builtins are not yet supported")
+            CanonicalFunction::ArrayNewArray { dst_ty, src_ty } => {
+                self.array_new_array(dst_ty, src_ty, types, offset)
+            }
+            CanonicalFunction::ArrayNewMemory { ty, memory } => {
+                self.array_new_memory(ty, memory, types, offset)
+            }
+            CanonicalFunction::ArrayNewTable { ty, table } => {
+                self.array_new_table(ty, table, types, offset)
             }
             CanonicalFunction::BackpressureInc => self.backpressure_inc(types, offset),
             CanonicalFunction::BackpressureDec => self.backpressure_dec(types, offset),
@@ -2417,6 +2421,129 @@ impl ComponentState {
         let id = types.intern_sub_type(core_ty, offset)?;
         self.core_funcs.push(id);
 
+        Ok(())
+    }
+
+    fn array_new_array(
+        &mut self,
+        dst_ty: u32,
+        src_ty: u32,
+        types: &mut TypeAlloc,
+        offset: u64,
+    ) -> Result<()> {
+        require_feature::cm_gc(
+            self.features,
+            "`array.new-array` requires the component model GC feature",
+            offset,
+        )?;
+        let (dst_id, dst) = self.dst_array_type_at(dst_ty, types, offset)?;
+        let (src_id, src) = self.array_type_at(src_ty, types, offset)?;
+        if !storage_type_is_subtype(types, src.0.element_type, dst.0.element_type) {
+            bail!(
+                offset,
+                "source array element type `{}` is not a subtype of destination array \
+                 element type `{}`",
+                src.0.element_type,
+                dst.0.element_type,
+            );
+        }
+        let src_ref = concrete_ref(true, src_id);
+        self.push_array_new(dst_id, [src_ref, ValType::I32, ValType::I32], types, offset)
+    }
+
+    fn array_new_memory(
+        &mut self,
+        ty: u32,
+        memory: u32,
+        types: &mut TypeAlloc,
+        offset: u64,
+    ) -> Result<()> {
+        require_feature::cm_gc(
+            self.features,
+            "`array.new-memory` requires the component model GC feature",
+            offset,
+        )?;
+        let (id, array_ty) = self.dst_array_type_at(ty, types, offset)?;
+        let addr = self.memory_at(memory, offset)?.index_type();
+        if let StorageType::Val(ValType::Ref(_)) = array_ty.0.element_type {
+            bail!(
+                offset,
+                "array element type `{}` does not have a defined bit width",
+                array_ty.0.element_type,
+            );
+        }
+        self.push_array_new(id, [addr, ValType::I32], types, offset)
+    }
+
+    fn array_new_table(
+        &mut self,
+        ty: u32,
+        table: u32,
+        types: &mut TypeAlloc,
+        offset: u64,
+    ) -> Result<()> {
+        require_feature::cm_gc(
+            self.features,
+            "`array.new-table` requires the component model GC feature",
+            offset,
+        )?;
+        let (id, array_ty) = self.dst_array_type_at(ty, types, offset)?;
+        let table = self.table_at(table, offset)?;
+        let addr = table.index_type();
+        let table_elem = table.element_type;
+        let table_elem = StorageType::Val(ValType::Ref(table_elem));
+        if !storage_type_is_subtype(types, table_elem, array_ty.0.element_type) {
+            bail!(
+                offset,
+                "table element type `{table_elem}` is not a subtype of array element type `{}`",
+                array_ty.0.element_type,
+            );
+        }
+        self.push_array_new(id, [addr, ValType::I32], types, offset)
+    }
+
+    fn array_type_at(
+        &self,
+        idx: u32,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<(CoreTypeId, ArrayType)> {
+        if let ComponentCoreTypeId::Sub(id) = self.core_type_at(idx, offset)? {
+            if let CompositeInnerType::Array(ty) = types[id].composite_type.inner {
+                return Ok((id, ty));
+            }
+        }
+        bail!(offset, "type index {idx} is not an array type")
+    }
+
+    fn dst_array_type_at(
+        &self,
+        idx: u32,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<(CoreTypeId, ArrayType)> {
+        let (id, ty) = self.array_type_at(idx, types, offset)?;
+        if ty.0.mutable {
+            bail!(
+                offset,
+                "destination array type must have immutable elements"
+            );
+        }
+        Ok((id, ty))
+    }
+
+    /// Pushes a core function that takes `params` and returns a
+    /// `(ref $array)`.
+    fn push_array_new<const N: usize>(
+        &mut self,
+        array: CoreTypeId,
+        params: [ValType; N],
+        types: &mut TypeAlloc,
+        offset: u64,
+    ) -> Result<()> {
+        let func_ty = FuncType::new(params, [concrete_ref(false, array)]);
+        let id = types.intern_func_type(func_ty, offset)?;
+        self.core_funcs.push(id);
         Ok(())
     }
 
@@ -5024,6 +5151,19 @@ impl ComponentNameContext {
 }
 
 use self::append_only::*;
+
+fn concrete_ref(nullable: bool, id: CoreTypeId) -> ValType {
+    let index = PackedIndex::from_id(id).expect("type ids are always packable");
+    ValType::Ref(RefType::concrete(nullable, index))
+}
+
+fn storage_type_is_subtype(types: &TypeList, a: StorageType, b: StorageType) -> bool {
+    match (a, b) {
+        (StorageType::I8, StorageType::I8) | (StorageType::I16, StorageType::I16) => true,
+        (StorageType::Val(a), StorageType::Val(b)) => types.valtype_is_subtype(a, b),
+        _ => false,
+    }
+}
 
 mod append_only {
     use crate::prelude::IndexMap;
