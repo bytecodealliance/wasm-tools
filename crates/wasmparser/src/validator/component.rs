@@ -1206,6 +1206,11 @@ impl ComponentState {
             CanonicalFunction::ThreadAvailableParallelism { shared } => {
                 self.thread_available_parallelism(shared, types, offset)
             }
+            CanonicalFunction::ArrayNewArray { .. }
+            | CanonicalFunction::ArrayNewMemory { .. }
+            | CanonicalFunction::ArrayNewTable { .. } => {
+                bail!(offset, "`array.new_*` builtins are not yet supported")
+            }
             CanonicalFunction::BackpressureInc => self.backpressure_inc(types, offset),
             CanonicalFunction::BackpressureDec => self.backpressure_dec(types, offset),
             CanonicalFunction::TaskReturn { result, options } => {
@@ -2632,6 +2637,7 @@ impl ComponentState {
                 CanonicalOption::PostReturn(_) => "post-return",
                 CanonicalOption::Async => "async",
                 CanonicalOption::Callback(_) => "callback",
+                CanonicalOption::Gc => "gc",
             }
         }
 
@@ -2728,6 +2734,9 @@ impl ComponentState {
                             ));
                         }
                     }
+                }
+                CanonicalOption::Gc => {
+                    bail!(offset, "canonical option `gc` is not yet supported")
                 }
             }
         }
