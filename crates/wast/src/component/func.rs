@@ -54,6 +54,9 @@ pub enum CoreFuncKind<'a> {
     ThreadSpawnRef(CanonThreadSpawnRef<'a>),
     ThreadSpawnIndirect(CanonThreadSpawnIndirect<'a>),
     ThreadAvailableParallelism(CanonThreadAvailableParallelism),
+    ArrayNewArray(CanonArrayNewArray<'a>),
+    ArrayNewMemory(CanonArrayNewMemory<'a>),
+    ArrayNewTable(CanonArrayNewTable<'a>),
     BackpressureInc,
     BackpressureDec,
     TaskReturn(CanonTaskReturn<'a>),
@@ -129,6 +132,12 @@ impl<'a> CoreFuncKind<'a> {
             Ok(CoreFuncKind::ThreadSpawnIndirect(parser.parse()?))
         } else if l.peek::<kw::thread_available_parallelism>()? {
             Ok(CoreFuncKind::ThreadAvailableParallelism(parser.parse()?))
+        } else if l.peek::<kw::array_new_array>()? {
+            Ok(CoreFuncKind::ArrayNewArray(parser.parse()?))
+        } else if l.peek::<kw::array_new_memory>()? {
+            Ok(CoreFuncKind::ArrayNewMemory(parser.parse()?))
+        } else if l.peek::<kw::array_new_table>()? {
+            Ok(CoreFuncKind::ArrayNewTable(parser.parse()?))
         } else if l.peek::<kw::backpressure_inc>()? {
             parser.parse::<kw::backpressure_inc>()?;
             Ok(CoreFuncKind::BackpressureInc)
@@ -574,6 +583,60 @@ impl<'a> Parse<'a> for CanonThreadSpawnIndirect<'a> {
 pub struct CanonThreadAvailableParallelism {
     /// Whether the built-in function itself is `shared`.
     pub shared: bool,
+}
+
+/// Information relating to the `array.new-array` intrinsic.
+#[derive(Debug)]
+pub struct CanonArrayNewArray<'a> {
+    /// The core array type to create.
+    pub dst: CoreItemRef<'a, kw::r#type>,
+    /// The core array type to copy elements from.
+    pub src: CoreItemRef<'a, kw::r#type>,
+}
+
+impl<'a> Parse<'a> for CanonArrayNewArray<'a> {
+    fn parse(parser: Parser<'a>) -> Result<Self> {
+        parser.parse::<kw::array_new_array>()?;
+        let dst = parser.parse::<CorePrefixedRef<'_, _, false>>()?.0;
+        let src = parser.parse::<CorePrefixedRef<'_, _, false>>()?.0;
+        Ok(Self { dst, src })
+    }
+}
+
+/// Information relating to the `array.new-memory` intrinsic.
+#[derive(Debug)]
+pub struct CanonArrayNewMemory<'a> {
+    /// The core array type to create.
+    pub ty: CoreItemRef<'a, kw::r#type>,
+    /// The core memory to copy elements from.
+    pub memory: CoreItemRef<'a, kw::memory>,
+}
+
+impl<'a> Parse<'a> for CanonArrayNewMemory<'a> {
+    fn parse(parser: Parser<'a>) -> Result<Self> {
+        parser.parse::<kw::array_new_memory>()?;
+        let ty = parser.parse::<CorePrefixedRef<'_, _, false>>()?.0;
+        let memory = parser.parse::<CorePrefixedRef<'_, _, false>>()?.0;
+        Ok(Self { ty, memory })
+    }
+}
+
+/// Information relating to the `array.new-table` intrinsic.
+#[derive(Debug)]
+pub struct CanonArrayNewTable<'a> {
+    /// The core array type to create.
+    pub ty: CoreItemRef<'a, kw::r#type>,
+    /// The core table to copy elements from.
+    pub table: CoreItemRef<'a, kw::table>,
+}
+
+impl<'a> Parse<'a> for CanonArrayNewTable<'a> {
+    fn parse(parser: Parser<'a>) -> Result<Self> {
+        parser.parse::<kw::array_new_table>()?;
+        let ty = parser.parse::<CorePrefixedRef<'_, _, false>>()?.0;
+        let table = parser.parse::<CorePrefixedRef<'_, _, false>>()?.0;
+        Ok(Self { ty, table })
+    }
 }
 
 impl<'a> Parse<'a> for CanonThreadAvailableParallelism {
@@ -1050,6 +1113,8 @@ pub enum CanonOpt<'a> {
     Async,
     /// Use the specified function to deliver async events to stackless coroutines.
     Callback(CoreItemRef<'a, kw::func>),
+    /// Use the GC variant of the canonical ABI.
+    Gc,
 }
 
 impl Default for kw::r#type {
@@ -1073,6 +1138,9 @@ impl<'a> Parse<'a> for CanonOpt<'a> {
         } else if l.peek::<kw::r#async>()? {
             parser.parse::<kw::r#async>()?;
             Ok(Self::Async)
+        } else if l.peek::<kw::gc>()? {
+            parser.parse::<kw::gc>()?;
+            Ok(Self::Gc)
         } else if l.peek::<LParen>()? {
             parser.parens(|parser| {
                 let mut l = parser.lookahead1();
@@ -1112,6 +1180,7 @@ impl Peek for CanonOpt<'_> {
             || kw::string_utf16::peek(cursor)?
             || kw::string_latin1_utf16::peek(cursor)?
             || kw::r#async::peek(cursor)?
+            || kw::gc::peek(cursor)?
             || match cursor.lparen()? {
                 Some(next) => {
                     kw::memory::peek(next)?

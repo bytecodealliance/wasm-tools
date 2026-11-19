@@ -483,6 +483,18 @@ impl<'a> Resolver<'a> {
                     self.core_item_ref(&mut info.ty)?;
                     self.core_item_ref(&mut info.table)?;
                 }
+                CoreFuncKind::ArrayNewArray(info) => {
+                    self.core_item_ref(&mut info.dst)?;
+                    self.core_item_ref(&mut info.src)?;
+                }
+                CoreFuncKind::ArrayNewMemory(info) => {
+                    self.core_item_ref(&mut info.ty)?;
+                    self.core_item_ref(&mut info.memory)?;
+                }
+                CoreFuncKind::ArrayNewTable(info) => {
+                    self.core_item_ref(&mut info.ty)?;
+                    self.core_item_ref(&mut info.table)?;
+                }
                 CoreFuncKind::ThreadAvailableParallelism(_)
                 | CoreFuncKind::BackpressureInc
                 | CoreFuncKind::BackpressureDec
@@ -601,7 +613,8 @@ impl<'a> Resolver<'a> {
                 CanonOpt::StringUtf8
                 | CanonOpt::StringUtf16
                 | CanonOpt::StringLatin1Utf16
-                | CanonOpt::Async => {}
+                | CanonOpt::Async
+                | CanonOpt::Gc => {}
                 CanonOpt::Memory(r) => self.core_item_ref(r)?,
                 CanonOpt::Realloc(r) | CanonOpt::PostReturn(r) | CanonOpt::Callback(r) => {
                     self.core_item_ref(r)?
