@@ -817,6 +817,37 @@ mod tests {
     }
 
     #[test]
+    fn test_peep_ne_commutative() {
+        let rules: &[Rewrite<super::Lang, PeepholeMutationAnalysis>] =
+            &[rewrite!("commutative-ne";  "(i32.ne ?x ?y)" => "(i32.ne ?y ?x)")];
+
+        test_peephole_mutator(
+            r#"
+        (module
+            (func (export "exported_func") (result i32) (local i32 i32)
+                i32.const 42
+                i32.const 1
+                i32.ne
+            )
+        )
+        "#,
+            rules,
+            r#"
+            (module
+                (type (;0;) (func (result i32)))
+                (func (;0;) (type 0) (result i32)
+                  (local i32 i32)
+                  i32.const 1
+                  i32.const 42
+                  i32.ne
+                )
+                (export "exported_func" (func 0)))
+            "#,
+            6,
+        );
+    }
+
+    #[test]
     fn test_peep_inversion() {
         let rules: &[Rewrite<super::Lang, PeepholeMutationAnalysis>] =
             &[rewrite!("inversion-1";  "(i32.gt_s ?x ?y)" => "(i32.le_s ?y ?x)")];
