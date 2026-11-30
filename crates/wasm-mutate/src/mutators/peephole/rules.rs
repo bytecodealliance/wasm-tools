@@ -205,6 +205,11 @@ impl PeepholeMutator {
         rewrite!("i32.eq-commutes"; "(i32.eq ?x ?y)" <=> "(i32.eq ?y ?x)");
         rewrite!("i64.eq-commutes"; "(i64.eq ?x ?y)" <=> "(i64.eq ?y ?x)");
 
+        rewrite!("i32.ne-commutes"; "(i32.ne ?x ?y)" <=> "(i32.ne ?y ?x)");
+        rewrite!("i64.ne-commutes"; "(i64.ne ?x ?y)" <=> "(i64.ne ?y ?x)");
+        rewrite!("f32.ne-commutes"; "(f32.ne ?x ?y)" <=> "(f32.ne ?y ?x)");
+        rewrite!("f64.ne-commutes"; "(f64.ne ?x ?y)" <=> "(f64.ne ?y ?x)");
+
         // A bunch of associativity rules.
         //
         // Even though these don't reduce code size themselves, they can help
