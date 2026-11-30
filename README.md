@@ -31,6 +31,9 @@ to install [the precompiled artifacts][artifacts] instead:
 $ cargo binstall wasm-tools
 ```
 
+Prebuilt binaries are also available from PyPI (unofficial): `pip install
+wasm-tools-package`.
+
 Installation can be confirmed with:
 
 ```
