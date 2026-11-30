@@ -1849,8 +1849,20 @@ impl SourceMap {
     #[cfg(feature = "std")]
     pub fn push_dir(&mut self, path: &Path) -> anyhow::Result<()> {
         let cx = || format!("failed to read directory {path:?}");
-        for entry in path.read_dir().with_context(&cx)? {
-            let entry = entry.with_context(&cx)?;
+        // Read the directory entries and visit them in ascending file-name
+        // order rather than in whatever order the filesystem happens to list
+        // them. `read_dir`'s order is unspecified and varies between
+        // filesystems (e.g. ext4 hashes names, tmpfs uses creation order), so
+        // iterating it directly would make the resulting source map -- and
+        // therefore any bindings generated from it -- non-reproducible across
+        // machines and checkouts. Sorting here mirrors what `parse_deps_dir`
+        // already does for dependency directories.
+        let mut entries = path
+            .read_dir()
+            .and_then(|i| i.collect::<std::io::Result<Vec<_>>>())
+            .with_context(&cx)?;
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
             let entry_path = entry.path();
             let ty = entry.file_type().with_context(&cx)?;
             if ty.is_dir() {
