@@ -119,11 +119,11 @@ pub fn import(
     func: &wit_parser::Function,
     abi: AbiVariant,
     import_idx: u32,
-) -> Function {
+) -> anyhow::Result<Function> {
     let sig = adapter.wasm_signature(resolve, abi, func);
     let initial_locals = if abi.is_async() { 2 } else { 1 };
     let mut c = FunctionCompiler::new(adapter, resolve, initial_locals);
-    let frame = c.stack_frame(func, &sig, abi);
+    let frame = c.stack_frame(func, &sig, abi)?;
     c.allocate_stack_frame(&frame);
     c.ctx = Some(TempLocal::new(0, ValType::I32));
 
@@ -195,7 +195,7 @@ pub fn import(
         }
     }
     c.deallocate_stack_frame(&frame);
-    c.finish()
+    Ok(c.finish())
 }
 
 /// Returns the list of types that are going to be stored in the "abi area" that
@@ -290,10 +290,10 @@ pub fn export(
     func: &wit_parser::Function,
     abi: AbiVariant,
     func_metadata_index: usize,
-) -> Function {
+) -> anyhow::Result<Function> {
     let sig = adapter.wasm_signature(resolve, abi, func);
     let mut c = FunctionCompiler::new(adapter, resolve, sig.params.len() as u32);
-    let frame = c.stack_frame(func, &sig, abi);
+    let frame = c.stack_frame(func, &sig, abi)?;
     c.allocate_stack_frame(&frame);
 
     let export_start = c.adapter.intrinsics().export_start;
@@ -302,7 +302,7 @@ pub fn export(
     c.ins().call(export_start);
     c.ctx = Some(c.local_set_new_tmp(ValType::I32));
 
-    c.lift_export_params(func, &sig);
+    c.lift_export_params(func, &sig)?;
 
     if abi.is_async() {
         // Async exports use the lifted params from above, but do not handle the
@@ -356,7 +356,7 @@ pub fn export(
             c.free_temp_local(fp);
         }
     }
-    c.finish()
+    Ok(c.finish())
 }
 
 pub fn post_return(
@@ -365,11 +365,11 @@ pub fn post_return(
     func: &wit_parser::Function,
     abi: AbiVariant,
     func_metadata_index: usize,
-) -> Function {
+) -> anyhow::Result<Function> {
     assert!(!abi.is_async());
     let sig = adapter.wasm_signature(resolve, abi, func);
     let mut c = FunctionCompiler::new(adapter, resolve, sig.results.len() as u32);
-    let frame = c.stack_frame(func, &sig, abi);
+    let frame = c.stack_frame(func, &sig, abi)?;
 
     c.get_sp();
     let l_sp = c.local_set_new_tmp(ValType::I32);
@@ -403,7 +403,7 @@ pub fn post_return(
         c.fp = Some(c.local_set_new_tmp(ValType::I32));
         c.deallocate_stack_frame(&frame);
     }
-    c.finish()
+    Ok(c.finish())
 }
 
 /// Generates a function suitable to use as `task.return` for a particular
@@ -417,7 +417,7 @@ pub fn task_return(
     func: &wit_parser::Function,
     abi: AbiVariant,
     task_return_import: u32,
-) -> Function {
+) -> anyhow::Result<Function> {
     assert!(abi.is_async());
 
     // The `task.return` intrinsic works as-if the return value of this function
@@ -614,13 +614,13 @@ impl<'a> FunctionCompiler<'a> {
         func: &wit_parser::Function,
         sig: &WasmSignature,
         abi: AbiVariant,
-    ) -> StackFrame {
+    ) -> anyhow::Result<StackFrame> {
         // If a return pointer is required then allocate space for one. Note
         // that this is used for both imported and exported functions. The way
         // exports work is that we defer stack cleanup to happening in
         // post-return.
         let (ret_size, ret_align) = if sig.retptr && !abi.is_async() {
-            let info = self.adapter.sizes.record(&func.result);
+            let info = self.adapter.sizes.record(&func.result)?;
             (
                 info.size.size_wasm32().try_into().unwrap(),
                 info.align.align_wasm32().try_into().unwrap(),
@@ -634,7 +634,10 @@ impl<'a> FunctionCompiler<'a> {
         // the responsibility of the caller to provide an appropriate parameter.
         let (abi_param_size, abi_param_align) = match abi {
             AbiVariant::GuestImport if sig.indirect_params => {
-                let info = self.adapter.sizes.params(func.params.iter().map(|p| &p.ty));
+                let info = self
+                    .adapter
+                    .sizes
+                    .params(func.params.iter().map(|p| &p.ty))?;
                 (
                     info.size.size_wasm32().try_into().unwrap(),
                     info.align.align_wasm32().try_into().unwrap(),
@@ -679,14 +682,14 @@ impl<'a> FunctionCompiler<'a> {
         let retptr_offset = bump(ret_size, ret_align);
         let stack_temp_offset = bump(stack_temp_size, stack_temp_align);
 
-        StackFrame {
+        Ok(StackFrame {
             // The entire stack frame must be 16-byte aligned, so apply that
             // here.
             size: align_up(offset, 16).try_into().unwrap(),
             abi_param_offset,
             retptr_offset,
             stack_temp_offset,
-        }
+        })
     }
 
     fn allocate_stack_frame(&mut self, frame: &StackFrame) {
@@ -776,7 +779,7 @@ impl<'a> FunctionCompiler<'a> {
         self.lift(&src, ty);
     }
 
-    fn lift_export_params(&mut self, func: &wit_parser::Function, sig: &WasmSignature) {
+    fn lift_export_params(&mut self, func: &wit_parser::Function, sig: &WasmSignature) -> anyhow::Result<()> {
         let temps;
         let src = if sig.indirect_params {
             AbiLoc::Memory(Memory {
@@ -803,7 +806,10 @@ impl<'a> FunctionCompiler<'a> {
         // allocation here after all the parameters were lowered onto the stack.
         if let AbiLoc::Memory(mem) = &src {
             assert!(sig.indirect_params);
-            let info = self.adapter.sizes.record(func.params.iter().map(|p| &p.ty));
+            let info = self
+                .adapter
+                .sizes
+                .record(func.params.iter().map(|p| &p.ty))?;
             self.local_get_ctx();
             self.ins().local_get(mem.addr.idx);
             assert_eq!(mem.offset, 0);
@@ -815,6 +821,7 @@ impl<'a> FunctionCompiler<'a> {
             let dealloc_bytes = self.adapter.intrinsics().dealloc_bytes;
             self.ins().call(dealloc_bytes);
         }
+        Ok(())
     }
 
     fn lower_export_results(

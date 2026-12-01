@@ -135,6 +135,15 @@ impl ArchitectureSize {
         Self { bytes, pointers }
     }
 
+    /// Checked addition of two sizes, returning `None` if either the byte or
+    /// pointer count overflows `usize`.
+    pub fn checked_add(self, rhs: ArchitectureSize) -> Option<Self> {
+        Some(ArchitectureSize::new(
+            self.bytes.checked_add(rhs.bytes)?,
+            self.pointers.checked_add(rhs.pointers)?,
+        ))
+    }
+
     pub fn max<B: core::borrow::Borrow<Self>>(&self, other: B) -> Self {
         let other = other.borrow();
         let self32 = self.size_wasm32();
@@ -297,8 +306,8 @@ impl SizeAlign {
             TypeDefKind::Map(_, _) => {
                 ElementInfo::new(ArchitectureSize::new(0, 2), Alignment::Pointer)
             }
-            TypeDefKind::Record(r) => self.record(r.fields.iter().map(|f| &f.ty)),
-            TypeDefKind::Tuple(t) => self.record(t.types.iter()),
+            TypeDefKind::Record(r) => self.record(r.fields.iter().map(|f| &f.ty))?,
+            TypeDefKind::Tuple(t) => self.record(t.types.iter())?,
             TypeDefKind::Flags(f) => match f.repr() {
                 FlagsRepr::U8 => int_size_align(Int::U8),
                 FlagsRepr::U16 => int_size_align(Int::U16),
@@ -389,19 +398,31 @@ impl SizeAlign {
         align_to_arch(tag_size, max_align)
     }
 
-    pub fn record<'a>(&self, types: impl IntoIterator<Item = &'a Type>) -> ElementInfo {
+    pub fn record<'a>(
+        &self,
+        types: impl IntoIterator<Item = &'a Type>,
+    ) -> anyhow::Result<ElementInfo> {
         let mut size = ArchitectureSize::default();
         let mut align = Alignment::default();
         for ty in types {
             let field_size = self.size(ty);
             let field_align = self.align(ty);
-            size = align_to_arch(size, field_align) + field_size;
+            size = align_to_arch(size, field_align)
+                .checked_add(field_size)
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "size of record/tuple overflows the target architecture's address space"
+                    )
+                })?;
             align = align.max(field_align);
         }
-        ElementInfo::new(align_to_arch(size, align), align)
+        Ok(ElementInfo::new(align_to_arch(size, align), align))
     }
 
-    pub fn params<'a>(&self, types: impl IntoIterator<Item = &'a Type>) -> ElementInfo {
+    pub fn params<'a>(
+        &self,
+        types: impl IntoIterator<Item = &'a Type>,
+    ) -> anyhow::Result<ElementInfo> {
         self.record(types.into_iter())
     }
 
@@ -707,6 +728,58 @@ mod test {
         let world = empty_world(&mut resolve);
         obj.fill(&resolve, world).unwrap();
     }
+
+    #[test]
+    fn tuple_size_overflow_returns_error_instead_of_panicking() {
+        // Regression test: a tuple whose cumulative field size+alignment
+        // overflows `usize` used to panic via an unchecked `ArchitectureSize`
+        // addition inside `SizeAlign::params`. It must now return an `Err`.
+        let mut obj = SizeAlign::default();
+        let mut resolve = Resolve::default();
+
+        // A fixed-length list of `u64` with `u32::MAX` elements has a byte size
+        // of `8 * u32::MAX`, which is enormous but does not itself overflow on
+        // 64-bit. Two of them in a tuple sum to `16 * u32::MAX`, and adding the
+        // alignment padding on top overflows `usize` for the in-memory size used
+        // by 32-bit targets; to make this deterministic on all targets, nest the
+        // already-overflowing fixed-length list from the test above.
+        let inner = resolve.types.alloc(TypeDef {
+            name: None,
+            kind: TypeDefKind::FixedLengthList(Type::U64, u32::MAX),
+            owner: crate::TypeOwner::None,
+            docs: Default::default(),
+            stability: Default::default(),
+            span: Default::default(),
+            external_id: Default::default(),
+        });
+        let overflowing = resolve.types.alloc(TypeDef {
+            name: None,
+            kind: TypeDefKind::FixedLengthList(Type::Id(inner), u32::MAX),
+            owner: crate::TypeOwner::None,
+            docs: Default::default(),
+            stability: Default::default(),
+            span: Default::default(),
+            external_id: Default::default(),
+        });
+        // `tuple<overflowing, overflowing>` forces `params` to add two already
+        // astronomically large `ArchitectureSize` values together.
+        resolve.types.alloc(TypeDef {
+            name: None,
+            kind: TypeDefKind::Tuple(crate::Tuple {
+                types: vec![Type::Id(overflowing), Type::Id(overflowing)],
+            }),
+            owner: crate::TypeOwner::None,
+            docs: Default::default(),
+            stability: Default::default(),
+            span: Default::default(),
+            external_id: Default::default(),
+        });
+
+        let world = empty_world(&mut resolve);
+        let err = obj.fill(&resolve, world).unwrap_err();
+        assert!(err.to_string().contains("overflows"));
+    }
+
     #[test]
     fn result_ptr_64bit() {
         let obj = SizeAlign::default();
