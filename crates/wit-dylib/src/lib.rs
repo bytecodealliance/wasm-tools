@@ -196,7 +196,7 @@ impl Adapter {
 
         // Generate/add metadata for all functions that are either imported or
         // exported.
-        self.bindgen_world(resolve, world_id, &imports, &payload_data);
+        self.bindgen_world(resolve, world_id, &imports, &payload_data)?;
 
         // Now that all functions have been learned about the metadata data
         // segment can be finalized and emitted. Here this additionally invokes
@@ -639,7 +639,7 @@ impl Adapter {
         world_id: WorldId,
         imports: &Imports<'_>,
         payload_data: &HashMap<TypeId, PayloadData>,
-    ) {
+    ) -> anyhow::Result<()> {
         let world = &resolve.worlds[world_id];
 
         // Build up a map for all types of all imports. This pushes all type
@@ -672,10 +672,10 @@ impl Adapter {
         // these imports. Also generate exported functions in the world since
         // they use imported types as well.
         for import in imports.wit_imports.iter() {
-            self.bindgen_world_func_import(resolve, import);
+            self.bindgen_world_func_import(resolve, import)?;
         }
         for export in imports.wit_exports.iter().filter(|i| i.interface.is_none()) {
-            self.bindgen_world_func_export(resolve, export);
+            self.bindgen_world_func_export(resolve, export)?;
         }
 
         // Next handle exported interfaces. This is a bit tricky since an
@@ -715,8 +715,9 @@ impl Adapter {
         // With export types all in place now run bindgen for all exported
         // functions.
         for export in imports.wit_exports.iter().filter(|i| i.interface.is_some()) {
-            self.bindgen_world_func_export(resolve, export);
+            self.bindgen_world_func_export(resolve, export)?;
         }
+        Ok(())
     }
 
     /// Push WIT type information into metadata for the interpreter.
@@ -1038,7 +1039,7 @@ impl Adapter {
         }
     }
 
-    fn bindgen_world_func_import(&mut self, resolve: &Resolve, import: &WitImport<'_>) {
+    fn bindgen_world_func_import(&mut self, resolve: &Resolve, import: &WitImport<'_>) -> anyhow::Result<()> {
         let func = import.func;
         let mangling = self.mangling(resolve, import.interface, func, true);
         let body = bindgen::import(
@@ -1047,7 +1048,7 @@ impl Adapter {
             func,
             mangling.import_variant(),
             import.import_index,
-        );
+        )?;
 
         let ty = if mangling.is_async() {
             // [ cx abi_area_ptr ] -> [ status ]
@@ -1086,8 +1087,9 @@ impl Adapter {
             async_import_lift_results_elem_index,
             args: func.params.iter().map(|p| self.lookup_ty(&p.ty)).collect(),
             result: func.result.map(|t| self.lookup_ty(&t)),
-            async_abi_area: self.async_import_abi_area(resolve, mangling, func),
-        })
+            async_abi_area: self.async_import_abi_area(resolve, mangling, func)?,
+        });
+        Ok(())
     }
 
     /// Returns the `(size, align)` for the indirect params/results as necessary
@@ -1097,19 +1099,19 @@ impl Adapter {
         resolve: &Resolve,
         mangling: ManglingAndAbi,
         func: &wit_parser::Function,
-    ) -> Option<(usize, usize)> {
+    ) -> anyhow::Result<Option<(usize, usize)>> {
         if !mangling.is_async() {
-            return None;
+            return Ok(None);
         }
 
         let world = self.world.unwrap();
         let info = self
             .sizes
-            .record(bindgen::async_import_abi_area_types(resolve, world, func));
-        Some((info.size.size_wasm32(), info.align.align_wasm32()))
+            .record(bindgen::async_import_abi_area_types(resolve, world, func))?;
+        Ok(Some((info.size.size_wasm32(), info.align.align_wasm32())))
     }
 
-    fn bindgen_world_func_export(&mut self, resolve: &Resolve, export: &WitExport<'_>) {
+    fn bindgen_world_func_export(&mut self, resolve: &Resolve, export: &WitExport<'_>) -> anyhow::Result<()> {
         let func = export.func;
         let mangling = self.mangling(resolve, export.interface, func, false);
         let sig = self.wasm_signature(resolve, mangling.export_variant(), func);
@@ -1130,7 +1132,7 @@ impl Adapter {
             func,
             mangling.export_variant(),
             metadata_func_index,
-        );
+        )?;
         self.define_func(&name, ty, body, true);
 
         let mut async_export_task_return_elem_index = None;
@@ -1153,7 +1155,7 @@ impl Adapter {
                     func,
                     mangling.export_variant(),
                     metadata_func_index,
-                );
+                )?;
                 let mut sig = self.wasm_signature(resolve, mangling.export_variant(), func);
                 sig.params = mem::take(&mut sig.results);
                 let post_return_ty = self.define_wasm_sig(sig);
@@ -1197,7 +1199,7 @@ impl Adapter {
                     func,
                     mangling.export_variant(),
                     export.async_task_return_index.unwrap(),
-                );
+                )?;
                 let task_return_ty = self.define_ty([ValType::I32], []);
                 let task_return = self.define_func(
                     &format!("task.return {}", func.name),
@@ -1217,7 +1219,8 @@ impl Adapter {
             async_export_task_return_elem_index,
             args: func.params.iter().map(|p| self.lookup_ty(&p.ty)).collect(),
             result: func.result.map(|t| self.lookup_ty(&t)),
-        })
+        });
+        Ok(())
     }
 
     fn bindgen_world_export_resource_dtor(
