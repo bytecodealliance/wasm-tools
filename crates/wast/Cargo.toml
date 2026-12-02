@@ -1,6 +1,6 @@
 [package]
 name = "wast"
-version = "263.0.0"
+version = "264.0.0"
 authors = ["Alex Crichton <alex@alexcrichton.com>"]
 edition.workspace = true
 license.workspace = true
