@@ -304,3 +304,40 @@ fn linking_got_weak() -> Result<()> {
     }
     Ok(())
 }
+
+fn library_with_missing_weak_function(parameter: &str, export: &str) -> Result<Vec<u8>> {
+    encode(
+        &format!(
+            r#"(module
+                (@dylink.0 (import-info "env" "missing" binding-weak))
+                (import "env" "missing" (func $missing (param {parameter})))
+                (func (export "{export}") (param {parameter})
+                    local.get 0
+                    call $missing))"#
+        ),
+        None,
+    )
+}
+
+#[test]
+fn repeated_missing_weak_function_uses_one_stub() -> Result<()> {
+    let mut linker = wit_component::Linker::default();
+    linker.encoder().validate(true);
+    linker.library("a", &library_with_missing_weak_function("i32", "a")?, true)?;
+    linker.library("b", &library_with_missing_weak_function("i32", "b")?, true)?;
+    linker.encode()?;
+    Ok(())
+}
+
+#[test]
+fn conflicting_missing_weak_function_types_return_an_error() -> Result<()> {
+    let mut linker = wit_component::Linker::default();
+    linker.library("a", &library_with_missing_weak_function("i32", "a")?, true)?;
+    linker.library("b", &library_with_missing_weak_function("i64", "b")?, true)?;
+    let error = linker.encode().unwrap_err();
+    assert!(
+        format!("{error:#}").contains("incompatible types for missing function `missing`"),
+        "unexpected error: {error:#}"
+    );
+    Ok(())
+}
