@@ -392,6 +392,13 @@
       "filename": "token.60.wat",
       "module_type": "text",
       "text": "unknown operator"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 309,
+      "filename": "token.61.wat",
+      "module_type": "text",
+      "text": "illegal control character"
     }
   ]
 }

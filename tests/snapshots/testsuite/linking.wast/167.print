@@ -1,0 +1,12 @@
+(module $Nr
+  (type $u (;0;) (func))
+  (type $t (;1;) (func (param i32)))
+  (import "Mr" "func" (func (;0;) (type $t) (param i32)))
+  (import "Mr" "global" (global (;0;) (ref null $t)))
+  (import "Mr" "table" (table (;0;) 1 (ref null $t)))
+  (import "Mr" "tag" (tag (;0;) (type $t) (param i32)))
+  (export "func" (func 0))
+  (export "global" (global 0))
+  (export "table" (table 0))
+  (export "tag" (tag 0))
+)

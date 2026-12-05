@@ -1,4 +1,4 @@
 (module
-  (memory (;0;) 1)
-  (data (;0;) (i32.const 65536) "")
+  (memory (;0;) 0 0)
+  (data (;0;) (i32.const 0) "")
 )

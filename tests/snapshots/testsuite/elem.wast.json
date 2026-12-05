@@ -20,520 +20,555 @@
       "module_type": "binary"
     },
     {
-      "type": "module",
-      "line": 98,
-      "filename": "elem.3.wasm",
-      "module_type": "binary"
+      "type": "assert_malformed",
+      "line": 96,
+      "filename": "elem.3.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 100,
+      "filename": "elem.4.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 104,
+      "filename": "elem.5.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 108,
+      "filename": "elem.6.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 112,
+      "filename": "elem.7.wat",
+      "module_type": "text",
+      "text": "duplicate elem segment"
     },
     {
       "type": "module",
-      "line": 103,
-      "filename": "elem.4.wasm",
-      "module_type": "binary"
-    },
-    {
-      "type": "module",
-      "line": 109,
-      "filename": "elem.5.wasm",
-      "module_type": "binary"
-    },
-    {
-      "type": "module",
-      "line": 118,
-      "filename": "elem.6.wasm",
-      "module_type": "binary"
-    },
-    {
-      "type": "module",
-      "line": 128,
-      "filename": "elem.7.wasm",
-      "module_type": "binary"
-    },
-    {
-      "type": "module",
-      "line": 135,
+      "line": 119,
       "filename": "elem.8.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 142,
+      "line": 124,
       "filename": "elem.9.wasm",
       "module_type": "binary"
     },
     {
-      "type": "assert_return",
-      "line": 156,
-      "action": {
-        "type": "invoke",
-        "field": "call-7",
-        "args": []
-      },
-      "expected": [
-        {
-          "type": "i32",
-          "value": "65"
-        }
-      ]
-    },
-    {
-      "type": "assert_return",
-      "line": 157,
-      "action": {
-        "type": "invoke",
-        "field": "call-9",
-        "args": []
-      },
-      "expected": [
-        {
-          "type": "i32",
-          "value": "66"
-        }
-      ]
-    },
-    {
       "type": "module",
-      "line": 161,
+      "line": 130,
       "filename": "elem.10.wasm",
       "module_type": "binary"
     },
     {
-      "type": "assert_return",
-      "line": 175,
-      "action": {
-        "type": "invoke",
-        "field": "call-7",
-        "args": []
-      },
-      "expected": [
-        {
-          "type": "i32",
-          "value": "65"
-        }
-      ]
-    },
-    {
-      "type": "assert_return",
-      "line": 176,
-      "action": {
-        "type": "invoke",
-        "field": "call-9",
-        "args": []
-      },
-      "expected": [
-        {
-          "type": "i32",
-          "value": "66"
-        }
-      ]
-    },
-    {
       "type": "module",
-      "line": 178,
+      "line": 139,
       "filename": "elem.11.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 182,
+      "line": 149,
       "filename": "elem.12.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 190,
+      "line": 156,
       "filename": "elem.13.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 195,
+      "line": 163,
       "filename": "elem.14.wasm",
       "module_type": "binary"
     },
     {
+      "type": "assert_return",
+      "line": 177,
+      "action": {
+        "type": "invoke",
+        "field": "call-7",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "65"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 178,
+      "action": {
+        "type": "invoke",
+        "field": "call-9",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "66"
+        }
+      ]
+    },
+    {
       "type": "module",
-      "line": 201,
+      "line": 182,
       "filename": "elem.15.wasm",
       "module_type": "binary"
     },
     {
+      "type": "assert_return",
+      "line": 196,
+      "action": {
+        "type": "invoke",
+        "field": "call-7",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "65"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 197,
+      "action": {
+        "type": "invoke",
+        "field": "call-9",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "66"
+        }
+      ]
+    },
+    {
       "type": "module",
-      "line": 205,
+      "line": 199,
       "filename": "elem.16.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 210,
+      "line": 203,
       "filename": "elem.17.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 215,
+      "line": 211,
       "filename": "elem.18.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 220,
+      "line": 216,
       "filename": "elem.19.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 226,
+      "line": 222,
       "filename": "elem.20.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 232,
+      "line": 226,
       "filename": "elem.21.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 238,
+      "line": 231,
       "filename": "elem.22.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 247,
+      "line": 236,
       "filename": "elem.23.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 252,
+      "line": 241,
       "filename": "elem.24.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 264,
+      "line": 247,
       "filename": "elem.25.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 269,
+      "line": 253,
       "filename": "elem.26.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 281,
+      "line": 259,
       "filename": "elem.27.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 286,
+      "line": 268,
       "filename": "elem.28.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 298,
+      "line": 273,
       "filename": "elem.29.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 303,
+      "line": 285,
       "filename": "elem.30.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 315,
+      "line": 290,
       "filename": "elem.31.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 320,
+      "line": 302,
       "filename": "elem.32.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 331,
+      "line": 307,
       "filename": "elem.33.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 336,
+      "line": 319,
       "filename": "elem.34.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 348,
+      "line": 324,
       "filename": "elem.35.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 353,
+      "line": 336,
       "filename": "elem.36.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 364,
+      "line": 341,
       "filename": "elem.37.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 369,
+      "line": 352,
       "filename": "elem.38.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 381,
+      "line": 357,
       "filename": "elem.39.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 386,
+      "line": 369,
       "filename": "elem.40.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 397,
+      "line": 374,
       "filename": "elem.41.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 402,
+      "line": 385,
       "filename": "elem.42.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 414,
+      "line": 390,
       "filename": "elem.43.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 419,
+      "line": 402,
       "filename": "elem.44.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 430,
+      "line": 407,
       "filename": "elem.45.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 435,
+      "line": 418,
       "filename": "elem.46.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 448,
+      "line": 423,
       "filename": "elem.47.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 453,
+      "line": 435,
       "filename": "elem.48.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 465,
+      "line": 440,
       "filename": "elem.49.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 470,
+      "line": 451,
       "filename": "elem.50.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 482,
+      "line": 456,
       "filename": "elem.51.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 487,
+      "line": 469,
       "filename": "elem.52.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 499,
+      "line": 474,
       "filename": "elem.53.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 504,
+      "line": 486,
       "filename": "elem.54.wasm",
       "module_type": "binary"
     },
     {
-      "type": "assert_invalid",
-      "line": 517,
+      "type": "module",
+      "line": 491,
       "filename": "elem.55.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 525,
-      "filename": "elem.56.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
+      "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 539,
+      "line": 503,
+      "filename": "elem.56.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "module",
+      "line": 508,
       "filename": "elem.57.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 544,
+      "line": 520,
       "filename": "elem.58.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 556,
+      "line": 525,
       "filename": "elem.59.wasm",
       "module_type": "binary"
     },
     {
-      "type": "module",
-      "line": 561,
+      "type": "assert_invalid",
+      "line": 538,
       "filename": "elem.60.wasm",
-      "module_type": "binary"
+      "module_type": "binary",
+      "text": "type mismatch"
     },
     {
-      "type": "module",
-      "line": 573,
+      "type": "assert_invalid",
+      "line": 546,
       "filename": "elem.61.wasm",
-      "module_type": "binary"
+      "module_type": "binary",
+      "text": "type mismatch"
     },
     {
       "type": "module",
-      "line": 578,
+      "line": 560,
       "filename": "elem.62.wasm",
       "module_type": "binary"
     },
     {
-      "type": "assert_uninstantiable",
-      "line": 594,
+      "type": "module",
+      "line": 565,
       "filename": "elem.63.wasm",
-      "module_type": "binary",
-      "text": "out of bounds table access"
+      "module_type": "binary"
     },
     {
-      "type": "assert_uninstantiable",
-      "line": 603,
+      "type": "module",
+      "line": 577,
       "filename": "elem.64.wasm",
-      "module_type": "binary",
-      "text": "out of bounds table access"
+      "module_type": "binary"
     },
     {
-      "type": "assert_uninstantiable",
-      "line": 612,
+      "type": "module",
+      "line": 582,
       "filename": "elem.65.wasm",
-      "module_type": "binary",
-      "text": "out of bounds table access"
+      "module_type": "binary"
     },
     {
-      "type": "assert_uninstantiable",
-      "line": 621,
+      "type": "module",
+      "line": 594,
       "filename": "elem.66.wasm",
-      "module_type": "binary",
-      "text": "out of bounds table access"
+      "module_type": "binary"
     },
     {
-      "type": "assert_uninstantiable",
-      "line": 628,
+      "type": "module",
+      "line": 599,
       "filename": "elem.67.wasm",
-      "module_type": "binary",
-      "text": "out of bounds table access"
+      "module_type": "binary"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 636,
+      "line": 615,
       "filename": "elem.68.wasm",
       "module_type": "binary",
       "text": "out of bounds table access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 645,
+      "line": 624,
       "filename": "elem.69.wasm",
       "module_type": "binary",
       "text": "out of bounds table access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 653,
+      "line": 633,
       "filename": "elem.70.wasm",
       "module_type": "binary",
       "text": "out of bounds table access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 662,
+      "line": 642,
       "filename": "elem.71.wasm",
       "module_type": "binary",
       "text": "out of bounds table access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 670,
+      "line": 649,
       "filename": "elem.72.wasm",
       "module_type": "binary",
       "text": "out of bounds table access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 679,
+      "line": 657,
       "filename": "elem.73.wasm",
       "module_type": "binary",
       "text": "out of bounds table access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 687,
+      "line": 666,
       "filename": "elem.74.wasm",
       "module_type": "binary",
       "text": "out of bounds table access"
     },
     {
-      "type": "module",
-      "line": 698,
+      "type": "assert_uninstantiable",
+      "line": 674,
       "filename": "elem.75.wasm",
+      "module_type": "binary",
+      "text": "out of bounds table access"
+    },
+    {
+      "type": "assert_uninstantiable",
+      "line": 683,
+      "filename": "elem.76.wasm",
+      "module_type": "binary",
+      "text": "out of bounds table access"
+    },
+    {
+      "type": "assert_uninstantiable",
+      "line": 691,
+      "filename": "elem.77.wasm",
+      "module_type": "binary",
+      "text": "out of bounds table access"
+    },
+    {
+      "type": "assert_uninstantiable",
+      "line": 700,
+      "filename": "elem.78.wasm",
+      "module_type": "binary",
+      "text": "out of bounds table access"
+    },
+    {
+      "type": "assert_uninstantiable",
+      "line": 708,
+      "filename": "elem.79.wasm",
+      "module_type": "binary",
+      "text": "out of bounds table access"
+    },
+    {
+      "type": "module",
+      "line": 719,
+      "filename": "elem.80.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_trap",
-      "line": 706,
+      "line": 727,
       "action": {
         "type": "invoke",
         "field": "init",
@@ -543,13 +578,13 @@
     },
     {
       "type": "module",
-      "line": 708,
-      "filename": "elem.76.wasm",
+      "line": 729,
+      "filename": "elem.81.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_trap",
-      "line": 716,
+      "line": 737,
       "action": {
         "type": "invoke",
         "field": "init",
@@ -559,153 +594,153 @@
     },
     {
       "type": "assert_invalid",
-      "line": 722,
-      "filename": "elem.77.wasm",
+      "line": 743,
+      "filename": "elem.82.wasm",
       "module_type": "binary",
       "text": "unknown table"
     },
     {
       "type": "assert_invalid",
-      "line": 733,
-      "filename": "elem.78.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 741,
-      "filename": "elem.79.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 749,
-      "filename": "elem.80.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 757,
-      "filename": "elem.81.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 765,
-      "filename": "elem.82.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 774,
+      "line": 754,
       "filename": "elem.83.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 784,
+      "line": 762,
       "filename": "elem.84.wasm",
       "module_type": "binary",
-      "text": "constant expression required"
+      "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 792,
+      "line": 770,
       "filename": "elem.85.wasm",
       "module_type": "binary",
-      "text": "constant expression required"
+      "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 800,
+      "line": 778,
       "filename": "elem.86.wasm",
       "module_type": "binary",
-      "text": "constant expression required"
+      "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 808,
+      "line": 786,
       "filename": "elem.87.wasm",
       "module_type": "binary",
-      "text": "constant expression required"
+      "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 816,
+      "line": 795,
       "filename": "elem.88.wasm",
       "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 805,
+      "filename": "elem.89.wasm",
+      "module_type": "binary",
       "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 825,
-      "filename": "elem.89.wasm",
-      "module_type": "binary",
-      "text": "unknown global 0"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 833,
+      "line": 813,
       "filename": "elem.90.wasm",
       "module_type": "binary",
-      "text": "unknown global 1"
+      "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 842,
+      "line": 821,
       "filename": "elem.91.wasm",
       "module_type": "binary",
       "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 854,
+      "line": 829,
       "filename": "elem.92.wasm",
       "module_type": "binary",
-      "text": "type mismatch"
+      "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 862,
+      "line": 837,
       "filename": "elem.93.wasm",
       "module_type": "binary",
-      "text": "type mismatch"
+      "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 870,
+      "line": 846,
       "filename": "elem.94.wasm",
       "module_type": "binary",
-      "text": "type mismatch"
+      "text": "unknown global 0"
     },
     {
       "type": "assert_invalid",
-      "line": 878,
+      "line": 854,
       "filename": "elem.95.wasm",
       "module_type": "binary",
-      "text": "type mismatch"
+      "text": "unknown global 1"
     },
     {
       "type": "assert_invalid",
-      "line": 886,
+      "line": 863,
       "filename": "elem.96.wasm",
       "module_type": "binary",
       "text": "constant expression required"
     },
     {
-      "type": "module",
-      "line": 897,
+      "type": "assert_invalid",
+      "line": 875,
       "filename": "elem.97.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 883,
+      "filename": "elem.98.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 891,
+      "filename": "elem.99.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 899,
+      "filename": "elem.100.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 907,
+      "filename": "elem.101.wasm",
+      "module_type": "binary",
+      "text": "constant expression required"
+    },
+    {
+      "type": "module",
+      "line": 918,
+      "filename": "elem.102.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 908,
+      "line": 929,
       "action": {
         "type": "invoke",
         "field": "call-overwritten",
@@ -720,13 +755,13 @@
     },
     {
       "type": "module",
-      "line": 910,
-      "filename": "elem.98.wasm",
+      "line": 931,
+      "filename": "elem.103.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 921,
+      "line": 942,
       "action": {
         "type": "invoke",
         "field": "call-overwritten-element",
@@ -741,20 +776,20 @@
     },
     {
       "type": "module",
-      "line": 926,
+      "line": 947,
       "name": "module1",
-      "filename": "elem.99.wasm",
+      "filename": "elem.104.wasm",
       "module_type": "binary"
     },
     {
       "type": "register",
-      "line": 944,
+      "line": 965,
       "name": "module1",
       "as": "module1"
     },
     {
       "type": "assert_trap",
-      "line": 946,
+      "line": 967,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -765,7 +800,7 @@
     },
     {
       "type": "assert_return",
-      "line": 947,
+      "line": 968,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -781,7 +816,7 @@
     },
     {
       "type": "assert_return",
-      "line": 948,
+      "line": 969,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -797,14 +832,14 @@
     },
     {
       "type": "module",
-      "line": 950,
+      "line": 971,
       "name": "module2",
-      "filename": "elem.100.wasm",
+      "filename": "elem.105.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 959,
+      "line": 980,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -820,7 +855,7 @@
     },
     {
       "type": "assert_return",
-      "line": 960,
+      "line": 981,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -836,7 +871,7 @@
     },
     {
       "type": "assert_return",
-      "line": 961,
+      "line": 982,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -852,14 +887,14 @@
     },
     {
       "type": "module",
-      "line": 963,
+      "line": 984,
       "name": "module3",
-      "filename": "elem.101.wasm",
+      "filename": "elem.106.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 972,
+      "line": 993,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -875,7 +910,7 @@
     },
     {
       "type": "assert_return",
-      "line": 973,
+      "line": 994,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -891,7 +926,7 @@
     },
     {
       "type": "assert_return",
-      "line": 974,
+      "line": 995,
       "action": {
         "type": "invoke",
         "module": "module1",
@@ -907,48 +942,62 @@
     },
     {
       "type": "assert_invalid",
-      "line": 979,
-      "filename": "elem.102.wasm",
+      "line": 1000,
+      "filename": "elem.107.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 984,
-      "filename": "elem.103.wasm",
+      "line": 1005,
+      "filename": "elem.108.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 989,
-      "filename": "elem.104.wasm",
+      "line": 1010,
+      "filename": "elem.109.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 998,
-      "filename": "elem.105.wasm",
+      "line": 1019,
+      "filename": "elem.110.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 1029,
+      "filename": "elem.111.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 1038,
+      "filename": "elem.112.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "module",
-      "line": 1007,
+      "line": 1047,
       "name": "m",
-      "filename": "elem.106.wasm",
+      "filename": "elem.113.wasm",
       "module_type": "binary"
     },
     {
       "type": "register",
-      "line": 1014,
+      "line": 1054,
       "name": "m",
       "as": "exporter"
     },
     {
       "type": "assert_return",
-      "line": 1016,
+      "line": 1056,
       "action": {
         "type": "invoke",
         "module": "m",
@@ -969,7 +1018,7 @@
     },
     {
       "type": "assert_return",
-      "line": 1017,
+      "line": 1057,
       "action": {
         "type": "invoke",
         "module": "m",
@@ -990,7 +1039,7 @@
     },
     {
       "type": "assert_return",
-      "line": 1019,
+      "line": 1059,
       "action": {
         "type": "invoke",
         "module": "m",
@@ -1010,7 +1059,7 @@
     },
     {
       "type": "assert_return",
-      "line": 1020,
+      "line": 1060,
       "action": {
         "type": "invoke",
         "module": "m",
@@ -1030,7 +1079,7 @@
     },
     {
       "type": "assert_return",
-      "line": 1022,
+      "line": 1062,
       "action": {
         "type": "invoke",
         "module": "m",
@@ -1051,7 +1100,7 @@
     },
     {
       "type": "assert_return",
-      "line": 1023,
+      "line": 1063,
       "action": {
         "type": "invoke",
         "module": "m",
@@ -1072,13 +1121,13 @@
     },
     {
       "type": "module",
-      "line": 1025,
-      "filename": "elem.107.wasm",
+      "line": 1065,
+      "filename": "elem.114.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 1029,
+      "line": 1069,
       "action": {
         "type": "invoke",
         "module": "m",
@@ -1099,7 +1148,7 @@
     },
     {
       "type": "assert_return",
-      "line": 1030,
+      "line": 1070,
       "action": {
         "type": "invoke",
         "module": "m",
@@ -1120,26 +1169,26 @@
     },
     {
       "type": "module",
-      "line": 1034,
+      "line": 1074,
       "name": "module4",
-      "filename": "elem.108.wasm",
+      "filename": "elem.115.wasm",
       "module_type": "binary"
     },
     {
       "type": "register",
-      "line": 1041,
+      "line": 1081,
       "name": "module4",
       "as": "module4"
     },
     {
       "type": "module",
-      "line": 1043,
-      "filename": "elem.109.wasm",
+      "line": 1083,
+      "filename": "elem.116.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 1053,
+      "line": 1093,
       "action": {
         "type": "invoke",
         "field": "call_imported_elem",
@@ -1154,13 +1203,13 @@
     },
     {
       "type": "module",
-      "line": 1057,
-      "filename": "elem.110.wasm",
+      "line": 1097,
+      "filename": "elem.117.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 1065,
+      "line": 1105,
       "action": {
         "type": "invoke",
         "field": "call_in_table",
@@ -1180,7 +1229,7 @@
     },
     {
       "type": "assert_trap",
-      "line": 1066,
+      "line": 1106,
       "action": {
         "type": "invoke",
         "field": "call_in_table",
@@ -1195,13 +1244,13 @@
     },
     {
       "type": "module",
-      "line": 1068,
-      "filename": "elem.111.wasm",
+      "line": 1108,
+      "filename": "elem.118.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 1076,
+      "line": 1116,
       "action": {
         "type": "invoke",
         "field": "call_in_table",
@@ -1221,7 +1270,7 @@
     },
     {
       "type": "assert_trap",
-      "line": 1077,
+      "line": 1117,
       "action": {
         "type": "invoke",
         "field": "call_in_table",
@@ -1236,13 +1285,13 @@
     },
     {
       "type": "module",
-      "line": 1079,
-      "filename": "elem.112.wasm",
+      "line": 1119,
+      "filename": "elem.119.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 1087,
+      "line": 1127,
       "action": {
         "type": "invoke",
         "field": "call_in_table",
@@ -1262,7 +1311,7 @@
     },
     {
       "type": "assert_trap",
-      "line": 1088,
+      "line": 1128,
       "action": {
         "type": "invoke",
         "field": "call_in_table",
@@ -1277,13 +1326,13 @@
     },
     {
       "type": "module",
-      "line": 1092,
-      "filename": "elem.113.wasm",
+      "line": 1132,
+      "filename": "elem.120.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 1109,
+      "line": 1149,
       "action": {
         "type": "invoke",
         "field": "call_in_table",
@@ -1303,7 +1352,7 @@
     },
     {
       "type": "assert_trap",
-      "line": 1110,
+      "line": 1150,
       "action": {
         "type": "invoke",
         "field": "call_in_table",
@@ -1318,13 +1367,13 @@
     },
     {
       "type": "module",
-      "line": 1113,
-      "filename": "elem.114.wasm",
+      "line": 1153,
+      "filename": "elem.121.wasm",
       "module_type": "binary"
     },
     {
       "type": "action",
-      "line": 1125,
+      "line": 1165,
       "action": {
         "type": "invoke",
         "field": "init",
@@ -1333,7 +1382,7 @@
     },
     {
       "type": "assert_return",
-      "line": 1126,
+      "line": 1166,
       "action": {
         "type": "invoke",
         "field": "run",

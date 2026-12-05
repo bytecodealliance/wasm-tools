@@ -1,39 +1,51 @@
 (module
-  (type $t (;0;) (struct))
-  (type (;1;) (func (param (ref any)) (result (ref any))))
-  (type (;2;) (func (param anyref) (result anyref)))
-  (type (;3;) (func (result anyref)))
-  (func (;0;) (type 1) (param (ref any)) (result (ref any))
-    block (result (ref $t)) ;; label = @1
+  (type $st (;0;) (struct))
+  (type (;1;) (func (result i32)))
+  (table (;0;) 1 (ref null $st))
+  (export "br_on_cast_fail-local" (func 0))
+  (export "br_on_cast_fail-local-non-null" (func 1))
+  (export "br_on_cast_fail-table" (func 2))
+  (export "br_on_cast_fail-table-non-null" (func 3))
+  (func (;0;) (type 1) (result i32)
+    (local (ref null $st))
+    block $l (result (ref any))
       local.get 0
-      br_on_cast_fail 1 (ref any) (ref $t)
+      br_on_cast_fail $l anyref (ref null $st)
+      ref.is_null
+      return
     end
+    i32.const -1
+    return
   )
-  (func (;1;) (type 2) (param anyref) (result anyref)
-    block (result (ref $t)) ;; label = @1
+  (func (;1;) (type 1) (result i32)
+    (local (ref null $st))
+    block $l (result anyref)
       local.get 0
-      br_on_cast_fail 1 anyref (ref $t)
+      br_on_cast_fail $l anyref (ref $st)
+      i32.const -1
+      return
     end
+    ref.is_null
   )
-  (func (;2;) (type 1) (param (ref any)) (result (ref any))
-    block (result (ref null $t)) ;; label = @1
-      local.get 0
-      br_on_cast_fail 1 (ref any) (ref null $t)
+  (func (;2;) (type 1) (result i32)
+    block $l (result (ref any))
+      i32.const 0
+      table.get 0
+      br_on_cast_fail $l anyref (ref null $st)
+      ref.is_null
+      return
     end
-    ref.as_non_null
+    i32.const -1
+    return
   )
-  (func (;3;) (type 2) (param anyref) (result anyref)
-    block (result (ref null $t)) ;; label = @1
-      local.get 0
-      br_on_cast_fail 1 anyref (ref null $t)
+  (func (;3;) (type 1) (result i32)
+    block $l (result anyref)
+      i32.const 0
+      table.get 0
+      br_on_cast_fail $l anyref (ref $st)
+      i32.const -1
+      return
     end
-  )
-  (func (;4;) (type 3) (result anyref)
-    unreachable
-    br_on_cast_fail 0 eqref anyref
-  )
-  (func (;5;) (type 3) (result anyref)
-    unreachable
-    br_on_cast_fail 0 structref arrayref
+    ref.is_null
   )
 )

@@ -125,7 +125,7 @@
     },
     {
       "type": "assert_trap",
-      "line": 77,
+      "line": 90,
       "action": {
         "type": "invoke",
         "field": "meet-bottom",
@@ -134,8 +134,18 @@
       "text": "unreachable"
     },
     {
+      "type": "assert_trap",
+      "line": 91,
+      "action": {
+        "type": "invoke",
+        "field": "meet-bottom-select",
+        "args": []
+      },
+      "text": "unreachable"
+    },
+    {
       "type": "module",
-      "line": 82,
+      "line": 96,
       "filename": "unreached-valid.2.wasm",
       "module_type": "binary"
     }

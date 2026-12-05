@@ -1301,6 +1301,13 @@
       "filename": "br.20.wasm",
       "module_type": "binary",
       "text": "unknown label"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 662,
+      "filename": "br.21.wat",
+      "module_type": "text",
+      "text": "i32 constant out of range"
     }
   ]
 }

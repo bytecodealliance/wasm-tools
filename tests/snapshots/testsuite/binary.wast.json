@@ -884,7 +884,7 @@
       "line": 1247,
       "filename": "binary.128.wasm",
       "module_type": "binary",
-      "text": "integer representation"
+      "text": "integer representation too long"
     }
   ]
 }

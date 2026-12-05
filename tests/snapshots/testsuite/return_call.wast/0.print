@@ -15,9 +15,11 @@
   (type (;13;) (func (param i64 f64) (result f64)))
   (type (;14;) (func (param i64 i64) (result i64)))
   (type (;15;) (func (param i64) (result i32)))
-  (type (;16;) (func (param f64 i64) (result i32 f32)))
-  (type (;17;) (func (result (ref null $t))))
-  (type (;18;) (func (result funcref)))
+  (type (;16;) (func (param i32 f32 i64)))
+  (type (;17;) (func (param i32 f32) (result i32)))
+  (type (;18;) (func (param f64 i64) (result i32 f32)))
+  (type (;19;) (func (result (ref null $t))))
+  (type (;20;) (func (result funcref)))
   (import "spectest" "print_i32_f32" (func $print_i32_f32 (;0;) (type 1) (param i32 f32)))
   (export "type-i32" (func 13))
   (export "type-i64" (func 14))
@@ -35,9 +37,11 @@
   (export "count" (func $count))
   (export "even" (func $even))
   (export "odd" (func $odd))
-  (export "tailprint_i32_f32" (func 29))
-  (export "type-f64-i64-to-i32-f32" (func 31))
-  (export "type-funcref" (func 33))
+  (export "tailprint_i32_f32" (func $tailprint_i32_f32))
+  (export "call-tailprint_i32_f32" (func 31))
+  (export "call-tailprint_i32_f32-extra" (func 32))
+  (export "type-f64-i64-to-i32-f32" (func 34))
+  (export "type-funcref" (func 36))
   (func $const-i32 (;1;) (type 2) (result i32)
     i32.const 306
   )
@@ -173,26 +177,44 @@
       return_call $even
     end
   )
-  (func (;29;) (type 1) (param i32 f32)
+  (func $tailprint_i32_f32 (;29;) (type 1) (param i32 f32)
     local.get 0
     local.get 1
     return_call $print_i32_f32
   )
-  (func $swizzle (;30;) (type 16) (param f64 i64) (result i32 f32)
+  (func $tailprint_i32_f32-extra (;30;) (type 16) (param i32 f32 i64)
+    local.get 0
+    local.get 1
+    return_call $print_i32_f32
+  )
+  (func (;31;) (type 17) (param i32 f32) (result i32)
+    local.get 0
+    local.get 1
+    call $tailprint_i32_f32
+    i32.const 7
+  )
+  (func (;32;) (type 17) (param i32 f32) (result i32)
+    local.get 0
+    local.get 1
+    i64.const 0
+    call $tailprint_i32_f32-extra
+    i32.const 7
+  )
+  (func $swizzle (;33;) (type 18) (param f64 i64) (result i32 f32)
     local.get 1
     i32.wrap_i64
     local.get 0
     f32.demote_f64
   )
-  (func (;31;) (type 16) (param f64 i64) (result i32 f32)
+  (func (;34;) (type 18) (param f64 i64) (result i32 f32)
     local.get 0
     local.get 1
     return_call $swizzle
   )
-  (func $f (;32;) (type 17) (result (ref null $t))
+  (func $f (;35;) (type 19) (result (ref null $t))
     ref.null $t
   )
-  (func (;33;) (type 18) (result funcref)
+  (func (;36;) (type 20) (result funcref)
     return_call $f
   )
 )

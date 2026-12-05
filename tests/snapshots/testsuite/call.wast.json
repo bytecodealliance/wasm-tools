@@ -1332,6 +1332,27 @@
       "filename": "call.18.wasm",
       "module_type": "binary",
       "text": "unknown function"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 521,
+      "filename": "call.19.wasm",
+      "module_type": "binary",
+      "text": "unknown function"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 528,
+      "filename": "call.20.wat",
+      "module_type": "text",
+      "text": "i32 constant out of range"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 532,
+      "filename": "call.21.wat",
+      "module_type": "text",
+      "text": "i32 constant out of range"
     }
   ]
 }

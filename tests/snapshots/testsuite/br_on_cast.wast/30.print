@@ -1,27 +1,49 @@
 (module
-  (type $t (;0;) (struct))
-  (type (;1;) (func (param (ref any)) (result (ref $t))))
-  (type (;2;) (func (param anyref) (result (ref $t))))
-  (type (;3;) (func (param anyref) (result (ref null $t))))
-  (func (;0;) (type 1) (param (ref any)) (result (ref $t))
-    block (result (ref any)) ;; label = @1
+  (type $st (;0;) (struct))
+  (type (;1;) (func (result i32)))
+  (table (;0;) 1 (ref null $st))
+  (export "br_on_cast-local" (func 0))
+  (export "br_on_cast-local-non-null" (func 1))
+  (export "br_on_cast-table" (func 2))
+  (export "br_on_cast-table-non-null" (func 3))
+  (func (;0;) (type 1) (result i32)
+    (local (ref null $st))
+    block $l (result (ref null $st))
       local.get 0
-      br_on_cast 1 (ref any) (ref $t)
+      br_on_cast $l anyref (ref null $st)
+      i32.const -1
+      return
     end
-    unreachable
+    ref.is_null
   )
-  (func (;1;) (type 2) (param anyref) (result (ref $t))
-    block (result anyref) ;; label = @1
+  (func (;1;) (type 1) (result i32)
+    (local (ref null $st))
+    block $l (result (ref $st))
       local.get 0
-      br_on_cast 1 anyref (ref $t)
+      br_on_cast $l anyref (ref $st)
+      i32.const -1
+      return
     end
-    unreachable
+    ref.is_null
   )
-  (func (;2;) (type 3) (param anyref) (result (ref null $t))
-    block (result anyref) ;; label = @1
-      local.get 0
-      br_on_cast 1 anyref (ref null $t)
+  (func (;2;) (type 1) (result i32)
+    block $l (result (ref null $st))
+      i32.const 0
+      table.get 0
+      br_on_cast $l anyref (ref null $st)
+      i32.const -1
+      return
     end
-    unreachable
+    ref.is_null
+  )
+  (func (;3;) (type 1) (result i32)
+    block $l (result (ref $st))
+      i32.const 0
+      table.get 0
+      br_on_cast $l anyref (ref $st)
+      i32.const -1
+      return
+    end
+    ref.is_null
   )
 )

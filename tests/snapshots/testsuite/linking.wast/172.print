@@ -1,0 +1,4 @@
+(module
+  (type $u (;0;) (func))
+  (import "Nr" "table" (table (;0;) 1 (ref null $u)))
+)

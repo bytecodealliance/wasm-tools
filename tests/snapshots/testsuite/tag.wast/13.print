@@ -1,0 +1,5 @@
+(module
+  (type $t1 (;0;) (sub (func)))
+  (type $t2 (;1;) (sub $t1 (func)))
+  (import "N" "tag2" (tag (;0;) (type $t1)))
+)
