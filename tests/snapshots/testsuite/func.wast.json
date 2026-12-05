@@ -1950,99 +1950,99 @@
       "text": "inline function type"
     },
     {
-      "type": "assert_invalid",
+      "type": "assert_malformed",
       "line": 631,
-      "filename": "func.16.wasm",
-      "module_type": "binary",
-      "text": "unknown type"
+      "filename": "func.16.wat",
+      "module_type": "text",
+      "text": "unexpected token"
     },
     {
-      "type": "assert_invalid",
+      "type": "assert_malformed",
       "line": 635,
-      "filename": "func.17.wasm",
-      "module_type": "binary",
-      "text": "unknown type"
+      "filename": "func.17.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 639,
+      "filename": "func.18.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 643,
+      "filename": "func.19.wat",
+      "module_type": "text",
+      "text": "unexpected token"
     },
     {
       "type": "assert_invalid",
-      "line": 647,
-      "filename": "func.18.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 651,
-      "filename": "func.19.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 655,
+      "line": 648,
       "filename": "func.20.wasm",
       "module_type": "binary",
-      "text": "type mismatch"
+      "text": "unknown type"
     },
     {
       "type": "assert_invalid",
-      "line": 660,
+      "line": 652,
       "filename": "func.21.wasm",
       "module_type": "binary",
-      "text": "uninitialized local"
+      "text": "unknown type"
     },
     {
       "type": "assert_invalid",
-      "line": 671,
+      "line": 664,
       "filename": "func.22.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 675,
+      "line": 668,
       "filename": "func.23.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 679,
+      "line": 672,
       "filename": "func.24.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 687,
+      "line": 677,
       "filename": "func.25.wasm",
       "module_type": "binary",
-      "text": "type mismatch"
+      "text": "uninitialized local"
     },
     {
       "type": "assert_invalid",
-      "line": 691,
+      "line": 688,
       "filename": "func.26.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 695,
+      "line": 692,
       "filename": "func.27.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 699,
+      "line": 696,
       "filename": "func.28.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 703,
+      "line": 704,
       "filename": "func.29.wasm",
       "module_type": "binary",
       "text": "type mismatch"
@@ -2056,337 +2056,421 @@
     },
     {
       "type": "assert_invalid",
-      "line": 714,
+      "line": 712,
       "filename": "func.31.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 720,
+      "line": 716,
       "filename": "func.32.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 726,
+      "line": 720,
       "filename": "func.33.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 732,
+      "line": 725,
       "filename": "func.34.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 738,
+      "line": 731,
       "filename": "func.35.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 744,
+      "line": 737,
       "filename": "func.36.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 751,
+      "line": 743,
       "filename": "func.37.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 757,
+      "line": 749,
       "filename": "func.38.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 763,
+      "line": 755,
       "filename": "func.39.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 769,
+      "line": 761,
       "filename": "func.40.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 775,
+      "line": 768,
       "filename": "func.41.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 781,
+      "line": 774,
       "filename": "func.42.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 788,
+      "line": 780,
       "filename": "func.43.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 794,
+      "line": 786,
       "filename": "func.44.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 800,
+      "line": 792,
       "filename": "func.45.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 806,
+      "line": 798,
       "filename": "func.46.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 812,
+      "line": 805,
       "filename": "func.47.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 818,
+      "line": 811,
       "filename": "func.48.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 824,
+      "line": 817,
       "filename": "func.49.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 830,
+      "line": 823,
       "filename": "func.50.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 836,
+      "line": 829,
       "filename": "func.51.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 843,
+      "line": 835,
       "filename": "func.52.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 849,
+      "line": 841,
       "filename": "func.53.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 855,
+      "line": 847,
       "filename": "func.54.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 861,
+      "line": 853,
       "filename": "func.55.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 867,
+      "line": 860,
       "filename": "func.56.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 873,
+      "line": 866,
       "filename": "func.57.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 879,
+      "line": 872,
       "filename": "func.58.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 885,
+      "line": 878,
       "filename": "func.59.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 891,
+      "line": 884,
       "filename": "func.60.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 898,
+      "line": 890,
       "filename": "func.61.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 904,
+      "line": 896,
       "filename": "func.62.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 910,
+      "line": 902,
       "filename": "func.63.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 916,
+      "line": 908,
       "filename": "func.64.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 922,
+      "line": 915,
       "filename": "func.65.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 928,
+      "line": 921,
       "filename": "func.66.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
-      "type": "assert_malformed",
-      "line": 938,
-      "filename": "func.67.wat",
-      "module_type": "text",
-      "text": "unexpected token"
+      "type": "assert_invalid",
+      "line": 927,
+      "filename": "func.67.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 933,
+      "filename": "func.68.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 939,
+      "filename": "func.69.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 945,
+      "filename": "func.70.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
     },
     {
       "type": "assert_malformed",
-      "line": 942,
-      "filename": "func.68.wat",
-      "module_type": "text",
-      "text": "unexpected token"
-    },
-    {
-      "type": "assert_malformed",
-      "line": 946,
-      "filename": "func.69.wat",
-      "module_type": "text",
-      "text": "unexpected token"
-    },
-    {
-      "type": "assert_malformed",
-      "line": 950,
-      "filename": "func.70.wat",
-      "module_type": "text",
-      "text": "unexpected token"
-    },
-    {
-      "type": "assert_malformed",
-      "line": 954,
+      "line": 955,
       "filename": "func.71.wat",
       "module_type": "text",
       "text": "unexpected token"
     },
     {
       "type": "assert_malformed",
-      "line": 958,
+      "line": 959,
       "filename": "func.72.wat",
       "module_type": "text",
       "text": "unexpected token"
     },
     {
       "type": "assert_malformed",
-      "line": 965,
+      "line": 963,
       "filename": "func.73.wat",
       "module_type": "text",
-      "text": "duplicate func"
+      "text": "unexpected token"
     },
     {
       "type": "assert_malformed",
-      "line": 969,
+      "line": 967,
       "filename": "func.74.wat",
       "module_type": "text",
-      "text": "duplicate func"
+      "text": "unexpected token"
     },
     {
       "type": "assert_malformed",
-      "line": 973,
+      "line": 971,
       "filename": "func.75.wat",
       "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 975,
+      "filename": "func.76.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 980,
+      "filename": "func.77.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 984,
+      "filename": "func.78.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 988,
+      "filename": "func.79.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 992,
+      "filename": "func.80.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 996,
+      "filename": "func.81.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1000,
+      "filename": "func.82.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1004,
+      "filename": "func.83.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1008,
+      "filename": "func.84.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1015,
+      "filename": "func.85.wat",
+      "module_type": "text",
       "text": "duplicate func"
     },
     {
       "type": "assert_malformed",
-      "line": 978,
-      "filename": "func.76.wat",
+      "line": 1019,
+      "filename": "func.86.wat",
+      "module_type": "text",
+      "text": "duplicate func"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1023,
+      "filename": "func.87.wat",
+      "module_type": "text",
+      "text": "duplicate func"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1028,
+      "filename": "func.88.wat",
       "module_type": "text",
       "text": "duplicate local"
     },
     {
       "type": "assert_malformed",
-      "line": 982,
-      "filename": "func.77.wat",
+      "line": 1032,
+      "filename": "func.89.wat",
       "module_type": "text",
       "text": "duplicate local"
     },
     {
       "type": "assert_malformed",
-      "line": 986,
-      "filename": "func.78.wat",
+      "line": 1036,
+      "filename": "func.90.wat",
       "module_type": "text",
       "text": "duplicate local"
     }

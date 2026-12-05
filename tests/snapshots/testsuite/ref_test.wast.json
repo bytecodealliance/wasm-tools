@@ -1366,6 +1366,49 @@
         "args": []
       },
       "expected": []
+    },
+    {
+      "type": "module",
+      "line": 335,
+      "filename": "ref_test.2.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_return",
+      "line": 399,
+      "action": {
+        "type": "invoke",
+        "field": "test-default",
+        "args": []
+      },
+      "expected": []
+    },
+    {
+      "type": "module",
+      "line": 404,
+      "filename": "ref_test.3.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 414,
+      "filename": "ref_test.4.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 418,
+      "filename": "ref_test.5.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 422,
+      "filename": "ref_test.6.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
     }
   ]
 }

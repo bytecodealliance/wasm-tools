@@ -76,6 +76,85 @@
           "value": "2"
         }
       ]
+    },
+    {
+      "type": "module",
+      "line": 109,
+      "filename": "comments.5.wat",
+      "module_type": "text",
+      "binary_filename": "comments.5.wasm"
+    },
+    {
+      "type": "assert_return",
+      "line": 113,
+      "action": {
+        "type": "invoke",
+        "field": "f",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "module",
+      "line": 114,
+      "filename": "comments.6.wat",
+      "module_type": "text",
+      "binary_filename": "comments.6.wasm"
+    },
+    {
+      "type": "assert_return",
+      "line": 118,
+      "action": {
+        "type": "invoke",
+        "field": "f",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "type": "assert_malformed",
+      "line": 121,
+      "filename": "comments.7.wat",
+      "module_type": "text",
+      "text": "malformed UTF-8 encoding"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 122,
+      "filename": "comments.8.wat",
+      "module_type": "text",
+      "text": "malformed UTF-8 encoding"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 123,
+      "filename": "comments.9.wat",
+      "module_type": "text",
+      "text": "malformed UTF-8 encoding"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 126,
+      "filename": "comments.10.wat",
+      "module_type": "text",
+      "text": "unclosed comment"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 127,
+      "filename": "comments.11.wat",
+      "module_type": "text",
+      "text": "unclosed comment"
     }
   ]
 }

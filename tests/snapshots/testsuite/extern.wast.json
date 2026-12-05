@@ -333,6 +333,40 @@
           "value": "null"
         }
       ]
+    },
+    {
+      "type": "module",
+      "line": 62,
+      "filename": "extern.1.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 71,
+      "filename": "extern.2.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 75,
+      "filename": "extern.3.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 79,
+      "filename": "extern.4.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 83,
+      "filename": "extern.5.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
     }
   ]
 }

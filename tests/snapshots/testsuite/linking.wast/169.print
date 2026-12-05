@@ -1,0 +1,7 @@
+(module
+  (type $t (;0;) (func (param i32)))
+  (import "Nr" "func" (func (;0;) (type $t) (param i32)))
+  (import "Nr" "global" (global (;0;) (ref null $t)))
+  (import "Nr" "table" (table (;0;) 1 (ref null $t)))
+  (import "Nr" "tag" (tag (;0;) (type $t) (param i32)))
+)

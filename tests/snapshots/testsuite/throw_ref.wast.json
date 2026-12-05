@@ -191,16 +191,150 @@
       }
     },
     {
-      "type": "assert_invalid",
+      "type": "module",
       "line": 117,
       "filename": "throw_ref.1.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_return",
+      "line": 184,
+      "action": {
+        "type": "invoke",
+        "field": "throw_ref-param-i32",
+        "args": [
+          {
+            "type": "i32",
+            "value": "0"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 185,
+      "action": {
+        "type": "invoke",
+        "field": "throw_ref-param-i32",
+        "args": [
+          {
+            "type": "i32",
+            "value": "42"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "42"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 188,
+      "action": {
+        "type": "invoke",
+        "field": "throw_ref-param-i32-i64",
+        "args": [
+          {
+            "type": "i32",
+            "value": "7"
+          },
+          {
+            "type": "i64",
+            "value": "1000"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "7"
+        },
+        {
+          "type": "i64",
+          "value": "1000"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 192,
+      "action": {
+        "type": "invoke",
+        "field": "throw_ref-catchall-param-i32",
+        "args": [
+          {
+            "type": "i32",
+            "value": "0"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 193,
+      "action": {
+        "type": "invoke",
+        "field": "throw_ref-catchall-param-i32",
+        "args": [
+          {
+            "type": "i32",
+            "value": "42"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "42"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 195,
+      "action": {
+        "type": "invoke",
+        "field": "throw_ref-twice-param-i32",
+        "args": [
+          {
+            "type": "i32",
+            "value": "21"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "42"
+        }
+      ]
+    },
+    {
+      "type": "assert_invalid",
+      "line": 197,
+      "filename": "throw_ref.2.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 118,
-      "filename": "throw_ref.2.wasm",
+      "line": 198,
+      "filename": "throw_ref.3.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     }

@@ -1148,14 +1148,14 @@
     },
     {
       "type": "assert_invalid",
-      "line": 605,
+      "line": 604,
       "filename": "return_call_indirect.30.wasm",
       "module_type": "binary",
-      "text": "unknown type"
+      "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 612,
+      "line": 616,
       "filename": "return_call_indirect.31.wasm",
       "module_type": "binary",
       "text": "unknown type"
@@ -1164,6 +1164,13 @@
       "type": "assert_invalid",
       "line": 623,
       "filename": "return_call_indirect.32.wasm",
+      "module_type": "binary",
+      "text": "unknown type"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 634,
+      "filename": "return_call_indirect.33.wasm",
       "module_type": "binary",
       "text": "unknown function 0"
     }

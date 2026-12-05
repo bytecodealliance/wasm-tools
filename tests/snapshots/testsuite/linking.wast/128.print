@@ -1,3 +1,4 @@
 (module
-  (import "Mtable_ex" "t-refnull" (table (;0;) 1 externref))
+  (type $t (;0;) (func))
+  (import "Mtable_ex" "t-extern" (table (;0;) 1 (ref null $t)))
 )

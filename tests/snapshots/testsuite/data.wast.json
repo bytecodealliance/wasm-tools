@@ -8,14 +8,15 @@
       "module_type": "binary"
     },
     {
-      "type": "module",
-      "line": 40,
-      "filename": "data.1.wasm",
-      "module_type": "binary"
+      "type": "assert_malformed",
+      "line": 39,
+      "filename": "data.1.wat",
+      "module_type": "text",
+      "text": "duplicate data segment"
     },
     {
       "type": "module",
-      "line": 44,
+      "line": 45,
       "filename": "data.2.wasm",
       "module_type": "binary"
     },
@@ -27,13 +28,13 @@
     },
     {
       "type": "module",
-      "line": 57,
+      "line": 54,
       "filename": "data.4.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 67,
+      "line": 62,
       "filename": "data.5.wasm",
       "module_type": "binary"
     },
@@ -45,7 +46,7 @@
     },
     {
       "type": "module",
-      "line": 78,
+      "line": 77,
       "filename": "data.7.wasm",
       "module_type": "binary"
     },
@@ -57,13 +58,13 @@
     },
     {
       "type": "module",
-      "line": 89,
+      "line": 88,
       "filename": "data.9.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 90,
+      "line": 94,
       "filename": "data.10.wasm",
       "module_type": "binary"
     },
@@ -81,7 +82,7 @@
     },
     {
       "type": "module",
-      "line": 106,
+      "line": 105,
       "filename": "data.13.wasm",
       "module_type": "binary"
     },
@@ -93,7 +94,7 @@
     },
     {
       "type": "module",
-      "line": 115,
+      "line": 116,
       "filename": "data.15.wasm",
       "module_type": "binary"
     },
@@ -117,7 +118,7 @@
     },
     {
       "type": "module",
-      "line": 134,
+      "line": 135,
       "filename": "data.19.wasm",
       "module_type": "binary"
     },
@@ -147,13 +148,13 @@
     },
     {
       "type": "module",
-      "line": 160,
+      "line": 159,
       "filename": "data.24.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 166,
+      "line": 165,
       "filename": "data.25.wasm",
       "module_type": "binary"
     },
@@ -165,7 +166,7 @@
     },
     {
       "type": "module",
-      "line": 178,
+      "line": 176,
       "filename": "data.27.wasm",
       "module_type": "binary"
     },
@@ -183,257 +184,263 @@
     },
     {
       "type": "module",
-      "line": 195,
+      "line": 193,
       "filename": "data.30.wasm",
       "module_type": "binary"
     },
     {
-      "type": "assert_uninstantiable",
-      "line": 211,
+      "type": "module",
+      "line": 200,
       "filename": "data.31.wasm",
-      "module_type": "binary",
-      "text": "out of bounds memory access"
+      "module_type": "binary"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 219,
+      "line": 216,
       "filename": "data.32.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 227,
+      "line": 224,
       "filename": "data.33.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 234,
+      "line": 232,
       "filename": "data.34.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 241,
+      "line": 239,
       "filename": "data.35.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 258,
+      "line": 246,
       "filename": "data.36.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 267,
+      "line": 263,
       "filename": "data.37.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 274,
+      "line": 272,
       "filename": "data.38.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 282,
+      "line": 279,
       "filename": "data.39.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 290,
+      "line": 287,
       "filename": "data.40.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 298,
+      "line": 295,
       "filename": "data.41.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 305,
+      "line": 303,
       "filename": "data.42.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 313,
+      "line": 310,
       "filename": "data.43.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 320,
+      "line": 318,
       "filename": "data.44.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
-      "type": "assert_invalid",
-      "line": 330,
+      "type": "assert_uninstantiable",
+      "line": 325,
       "filename": "data.45.wasm",
+      "module_type": "binary",
+      "text": "out of bounds memory access"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 335,
+      "filename": "data.46.wasm",
       "module_type": "binary",
       "text": "unknown memory"
     },
     {
       "type": "assert_invalid",
-      "line": 338,
-      "filename": "data.46.wasm",
+      "line": 343,
+      "filename": "data.47.wasm",
       "module_type": "binary",
       "text": "unknown memory 1"
     },
     {
       "type": "assert_invalid",
-      "line": 351,
-      "filename": "data.47.wasm",
+      "line": 356,
+      "filename": "data.48.wasm",
       "module_type": "binary",
       "text": "unknown memory 0"
     },
     {
       "type": "assert_invalid",
-      "line": 362,
-      "filename": "data.48.wasm",
-      "module_type": "binary",
-      "text": "unknown memory 1"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 374,
+      "line": 367,
       "filename": "data.49.wasm",
       "module_type": "binary",
       "text": "unknown memory 1"
     },
     {
       "type": "assert_invalid",
-      "line": 396,
+      "line": 379,
       "filename": "data.50.wasm",
       "module_type": "binary",
       "text": "unknown memory 1"
     },
     {
       "type": "assert_invalid",
-      "line": 415,
+      "line": 401,
       "filename": "data.51.wasm",
       "module_type": "binary",
-      "text": "type mismatch"
+      "text": "unknown memory 1"
     },
     {
       "type": "assert_invalid",
-      "line": 423,
+      "line": 420,
       "filename": "data.52.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 431,
+      "line": 428,
       "filename": "data.53.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 439,
+      "line": 436,
       "filename": "data.54.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 447,
+      "line": 444,
       "filename": "data.55.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 456,
+      "line": 452,
       "filename": "data.56.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 465,
+      "line": 461,
       "filename": "data.57.wasm",
       "module_type": "binary",
-      "text": "constant expression required"
+      "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 473,
+      "line": 470,
       "filename": "data.58.wasm",
       "module_type": "binary",
       "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 481,
+      "line": 478,
       "filename": "data.59.wasm",
       "module_type": "binary",
       "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 489,
+      "line": 486,
       "filename": "data.60.wasm",
       "module_type": "binary",
       "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 497,
+      "line": 494,
       "filename": "data.61.wasm",
       "module_type": "binary",
       "text": "constant expression required"
     },
     {
       "type": "assert_invalid",
-      "line": 506,
+      "line": 502,
       "filename": "data.62.wasm",
+      "module_type": "binary",
+      "text": "constant expression required"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 511,
+      "filename": "data.63.wasm",
       "module_type": "binary",
       "text": "unknown global 0"
     },
     {
       "type": "assert_invalid",
-      "line": 514,
-      "filename": "data.63.wasm",
+      "line": 519,
+      "filename": "data.64.wasm",
       "module_type": "binary",
       "text": "unknown global 1"
     },
     {
       "type": "assert_invalid",
-      "line": 523,
-      "filename": "data.64.wasm",
+      "line": 528,
+      "filename": "data.65.wasm",
       "module_type": "binary",
       "text": "constant expression required"
     },
     {
       "type": "module",
-      "line": 532,
-      "filename": "data.65.wasm",
+      "line": 537,
+      "filename": "data.66.wasm",
       "module_type": "binary"
     },
     {
       "type": "action",
-      "line": 542,
+      "line": 547,
       "action": {
         "type": "invoke",
         "field": "init",
@@ -442,7 +449,7 @@
     },
     {
       "type": "assert_return",
-      "line": 543,
+      "line": 548,
       "action": {
         "type": "invoke",
         "field": "load",
