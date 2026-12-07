@@ -1786,20 +1786,41 @@
       "text": "import after memory"
     },
     {
+      "type": "assert_malformed",
+      "line": 744,
+      "filename": "imports.176.wat",
+      "module_type": "text",
+      "text": "import after tag"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 748,
+      "filename": "imports.177.wat",
+      "module_type": "text",
+      "text": "import after tag"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 752,
+      "filename": "imports.178.wat",
+      "module_type": "text",
+      "text": "import after tag"
+    },
+    {
       "type": "module",
-      "line": 746,
-      "filename": "imports.176.wasm",
+      "line": 759,
+      "filename": "imports.179.wasm",
       "module_type": "binary"
     },
     {
       "type": "register",
-      "line": 747,
+      "line": 760,
       "as": "not wasm"
     },
     {
       "type": "assert_unlinkable",
-      "line": 749,
-      "filename": "imports.177.wasm",
+      "line": 762,
+      "filename": "imports.180.wasm",
       "module_type": "binary",
       "text": "unknown import"
     }

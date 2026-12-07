@@ -1,0 +1,33 @@
+(module
+  (type $arrref (;0;) (array (mut i31ref)))
+  (type (;1;) (func (param i32) (result i32)))
+  (type (;2;) (func (param i32 i32 i32)))
+  (type (;3;) (func))
+  (global $g_src (;0;) (ref $arrref) i32.const 1 ref.i31 i32.const 2 ref.i31 i32.const 3 ref.i31 array.new_fixed $arrref 3)
+  (global $g_dst (;1;) (ref $arrref) i32.const 0 ref.i31 i32.const 3 array.new $arrref)
+  (export "array_get_nth" (func 0))
+  (export "array_copy" (func 1))
+  (export "array_copy_overlap" (func 2))
+  (func (;0;) (type 1) (param $1 i32) (result i32)
+    global.get $g_dst
+    local.get $1
+    array.get $arrref
+    i31.get_u
+  )
+  (func (;1;) (type 2) (param $1 i32) (param $2 i32) (param $3 i32)
+    global.get $g_dst
+    local.get $1
+    global.get $g_src
+    local.get $2
+    local.get $3
+    array.copy $arrref $arrref
+  )
+  (func (;2;) (type 3)
+    global.get $g_dst
+    i32.const 1
+    global.get $g_dst
+    i32.const 0
+    i32.const 2
+    array.copy $arrref $arrref
+  )
+)

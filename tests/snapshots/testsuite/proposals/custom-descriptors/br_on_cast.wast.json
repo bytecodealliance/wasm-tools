@@ -552,37 +552,103 @@
       "module_type": "binary"
     },
     {
-      "type": "assert_invalid",
-      "line": 236,
+      "type": "assert_return",
+      "line": 246,
+      "action": {
+        "type": "invoke",
+        "field": "br_on_cast-local",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 247,
+      "action": {
+        "type": "invoke",
+        "field": "br_on_cast-local-non-null",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "-1"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 248,
+      "action": {
+        "type": "invoke",
+        "field": "br_on_cast-table",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 249,
+      "action": {
+        "type": "invoke",
+        "field": "br_on_cast-table-non-null",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "-1"
+        }
+      ]
+    },
+    {
+      "type": "module",
+      "line": 254,
       "filename": "br_on_cast.3.wasm",
-      "module_type": "binary",
-      "text": "type mismatch"
+      "module_type": "binary"
     },
     {
       "type": "assert_invalid",
-      "line": 245,
+      "line": 279,
       "filename": "br_on_cast.4.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 254,
+      "line": 288,
       "filename": "br_on_cast.5.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 263,
+      "line": 297,
       "filename": "br_on_cast.6.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 275,
+      "line": 306,
       "filename": "br_on_cast.7.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 318,
+      "filename": "br_on_cast.8.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     }

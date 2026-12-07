@@ -47,7 +47,7 @@
       "line": 31,
       "filename": "id.6.wat",
       "module_type": "text",
-      "text": "malformed UTF-8"
+      "text": "malformed UTF-8 encoding"
     }
   ]
 }

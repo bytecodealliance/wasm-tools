@@ -1,0 +1,20 @@
+(module
+  (type $t (;0;) (struct))
+  (type (;1;) (func (result i32)))
+  (func (;0;) (type 1) (result i32)
+    unreachable
+    ref.test anyref
+  )
+  (func (;1;) (type 1) (result i32)
+    unreachable
+    ref.test (ref $t)
+  )
+  (func (;2;) (type 1) (result i32)
+    unreachable
+    ref.test (ref func)
+  )
+  (func (;3;) (type 1) (result i32)
+    unreachable
+    ref.test externref
+  )
+)

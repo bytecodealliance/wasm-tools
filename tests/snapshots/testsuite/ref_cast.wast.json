@@ -644,6 +644,96 @@
         "field": "test-canon",
         "args": []
       }
+    },
+    {
+      "type": "module",
+      "line": 191,
+      "filename": "ref_cast.2.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_return",
+      "line": 232,
+      "action": {
+        "type": "invoke",
+        "field": "cast-default",
+        "args": []
+      },
+      "expected": []
+    },
+    {
+      "type": "assert_trap",
+      "line": 233,
+      "action": {
+        "type": "invoke",
+        "field": "cast-default-struct",
+        "args": []
+      },
+      "text": "cast failure"
+    },
+    {
+      "type": "assert_trap",
+      "line": 234,
+      "action": {
+        "type": "invoke",
+        "field": "cast-default-func",
+        "args": []
+      },
+      "text": "cast failure"
+    },
+    {
+      "type": "assert_trap",
+      "line": 235,
+      "action": {
+        "type": "invoke",
+        "field": "cast-default-any",
+        "args": []
+      },
+      "text": "cast failure"
+    },
+    {
+      "type": "assert_trap",
+      "line": 236,
+      "action": {
+        "type": "invoke",
+        "field": "cast-default-table",
+        "args": []
+      },
+      "text": "cast failure"
+    },
+    {
+      "type": "module",
+      "line": 241,
+      "filename": "ref_cast.3.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 251,
+      "filename": "ref_cast.4.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 255,
+      "filename": "ref_cast.5.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 259,
+      "filename": "ref_cast.6.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 263,
+      "filename": "ref_cast.7.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
     }
   ]
 }

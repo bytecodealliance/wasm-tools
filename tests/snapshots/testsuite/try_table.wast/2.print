@@ -47,6 +47,12 @@
   (export "try-with-param" (func 24))
   (export "duplicated-catches" (func 25))
   (export "catch-all-before-catch" (func 26))
+  (export "catch-all-param" (func 27))
+  (export "catch-all-ref-param" (func 28))
+  (export "break-try-catch" (func 29))
+  (export "break-try-catch-loop" (func 30))
+  (export "break-try-catch-uncaught" (func 31))
+  (export "return-try-catch" (func 33))
   (elem (;0;) (table 0) (i32.const 0) func $throw-void)
   (func $throw-if (;1;) (type 5) (param i32) (result i32)
     local.get 0
@@ -339,5 +345,125 @@
     end
     i32.const 3
     return
+  )
+  (func (;27;) (type 14) (result i32)
+    i32.const 1
+    block $h
+      try_table (catch_all $h) ;; label = @2
+        i32.const 42
+        throw $e-i32
+      end
+      unreachable
+    end
+  )
+  (func (;28;) (type 14) (result i32)
+    i32.const 1
+    block $h (result exnref)
+      try_table (catch_all_ref $h) ;; label = @2
+        i32.const 42
+        throw $e-i32
+      end
+      unreachable
+    end
+    drop
+  )
+  (func (;29;) (type 14) (result i32)
+    (local $n i32)
+    block $h (result i32)
+      try_table (catch $e-i32 $h) ;; label = @2
+        block $l
+          i32.const 1
+          i32.const 2
+          i32.const 3
+          try_table (catch_all $l) ;; label = @4
+            br $l
+          end
+          unreachable
+        end
+        local.get $n
+        i32.const 1
+        i32.add
+        local.set $n
+        i32.const 6
+        throw $e-i32
+      end
+      unreachable
+    end
+    local.get $n
+    i32.add
+  )
+  (func (;30;) (type 14) (result i32)
+    (local $i i32) (local $n i32)
+    block $h (result i32)
+      try_table (catch $e-i32 $h) ;; label = @2
+        loop $continue
+          block $l
+            i32.const 1
+            i32.const 2
+            i32.const 3
+            try_table (catch_all $l) ;; label = @5
+              br $l
+            end
+            unreachable
+          end
+          local.get $i
+          i32.const 1
+          i32.add
+          local.set $i
+          local.get $i
+          i32.const 3
+          i32.lt_u
+          br_if $continue
+        end
+        local.get $n
+        i32.const 1
+        i32.add
+        local.set $n
+        i32.const 6
+        throw $e-i32
+      end
+      unreachable
+    end
+    local.get $n
+    i32.add
+  )
+  (func (;31;) (type 0)
+    block $l
+      i32.const 1
+      i32.const 2
+      i32.const 3
+      try_table (catch $e0 $l) ;; label = @2
+        br $l
+      end
+      unreachable
+    end
+    try_table (catch $e0 0) ;; label = @1
+      i32.const 6
+      throw $e-i32
+    end
+  )
+  (func $return-in-try-catch (;32;) (type 0)
+    block $h
+      try_table (catch_all $h) ;; label = @2
+        return
+      end
+    end
+  )
+  (func (;33;) (type 14) (result i32)
+    (local $n i32)
+    block $h (result i32)
+      try_table (catch $e-i32 $h) ;; label = @2
+        call $return-in-try-catch
+        local.get $n
+        i32.const 1
+        i32.add
+        local.set $n
+        i32.const 6
+        throw $e-i32
+      end
+      unreachable
+    end
+    local.get $n
+    i32.add
   )
 )

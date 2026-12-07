@@ -1,0 +1,4 @@
+(module
+  (type $u (;0;) (func))
+  (import "Nr" "global" (global (;0;) (ref null $u)))
+)

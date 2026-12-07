@@ -1,4 +1,4 @@
-(module $m1
+(module $m
   (type (;0;) (func (param i32 f32)))
   (import "spectest" "global_i32" (global $g (;0;) i32))
   (import "spectest" "table" (table $t (;0;) 10 20 funcref))

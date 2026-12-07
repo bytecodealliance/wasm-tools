@@ -41,6 +41,7 @@ pub fn resolve<'a>(fields: &mut Vec<ModuleField<'a>>) -> Result<Names<'a>, Error
             ModuleField::Func(_) => last = Some("function"),
             ModuleField::Table(_) => last = Some("table"),
             ModuleField::Global(_) => last = Some("global"),
+            ModuleField::Tag(_) => last = Some("tag"),
             _ => continue,
         }
     }

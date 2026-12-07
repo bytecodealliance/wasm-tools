@@ -7242,7 +7242,58 @@
     },
     {
       "type": "assert_return",
-      "line": 1107,
+      "line": 1102,
+      "action": {
+        "type": "invoke",
+        "field": "\r",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 1103,
+      "action": {
+        "type": "invoke",
+        "field": "'",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 1104,
+      "action": {
+        "type": "invoke",
+        "field": "😀",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "type": "module",
+      "line": 1106,
+      "filename": "names.4.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_return",
+      "line": 1118,
       "action": {
         "type": "invoke",
         "field": "print32",

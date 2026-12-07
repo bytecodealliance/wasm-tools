@@ -264,111 +264,118 @@
       "text": "duplicate export name"
     },
     {
-      "type": "module",
-      "line": 78,
-      "filename": "exports.24.wasm",
-      "module_type": "binary"
+      "type": "assert_malformed",
+      "line": 76,
+      "filename": "exports.24.wat",
+      "module_type": "text",
+      "text": "unexpected token"
     },
     {
       "type": "module",
-      "line": 79,
+      "line": 83,
       "filename": "exports.25.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 80,
+      "line": 84,
       "filename": "exports.26.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 82,
+      "line": 85,
       "filename": "exports.27.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 83,
+      "line": 87,
       "filename": "exports.28.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 84,
+      "line": 88,
       "filename": "exports.29.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 85,
+      "line": 89,
       "filename": "exports.30.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 86,
+      "line": 90,
       "filename": "exports.31.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 87,
+      "line": 91,
       "filename": "exports.32.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 89,
-      "name": "Global",
+      "line": 92,
       "filename": "exports.33.wasm",
       "module_type": "binary"
     },
     {
-      "type": "assert_return",
-      "line": 93,
-      "action": {
-        "type": "get",
-        "field": "e"
-      },
-      "expected": [
-        {
-          "type": "i32",
-          "value": "42"
-        }
-      ]
-    },
-    {
-      "type": "assert_return",
-      "line": 94,
-      "action": {
-        "type": "get",
-        "module": "Global",
-        "field": "e"
-      },
-      "expected": [
-        {
-          "type": "i32",
-          "value": "42"
-        }
-      ]
-    },
-    {
       "type": "module",
-      "line": 95,
+      "line": 94,
+      "name": "Global",
       "filename": "exports.34.wasm",
       "module_type": "binary"
     },
     {
+      "type": "assert_return",
+      "line": 98,
+      "action": {
+        "type": "get",
+        "field": "e"
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "42"
+        }
+      ]
+    },
+    {
+      "type": "assert_return",
+      "line": 99,
+      "action": {
+        "type": "get",
+        "module": "Global",
+        "field": "e"
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "42"
+        }
+      ]
+    },
+    {
       "type": "module",
-      "line": 96,
-      "name": "Other2",
+      "line": 100,
       "filename": "exports.35.wasm",
       "module_type": "binary"
     },
     {
+      "type": "module",
+      "line": 101,
+      "name": "Other2",
+      "filename": "exports.36.wasm",
+      "module_type": "binary"
+    },
+    {
       "type": "assert_return",
-      "line": 97,
+      "line": 102,
       "action": {
         "type": "get",
         "module": "Global",
@@ -383,336 +390,336 @@
     },
     {
       "type": "assert_invalid",
-      "line": 100,
-      "filename": "exports.36.wasm",
-      "module_type": "binary",
-      "text": "unknown global"
-    },
-    {
-      "type": "assert_invalid",
-      "line": 104,
+      "line": 105,
       "filename": "exports.37.wasm",
       "module_type": "binary",
       "text": "unknown global"
     },
     {
       "type": "assert_invalid",
-      "line": 108,
+      "line": 109,
       "filename": "exports.38.wasm",
       "module_type": "binary",
       "text": "unknown global"
     },
     {
       "type": "assert_invalid",
-      "line": 112,
+      "line": 113,
       "filename": "exports.39.wasm",
       "module_type": "binary",
-      "text": "duplicate export name"
+      "text": "unknown global"
     },
     {
       "type": "assert_invalid",
-      "line": 116,
+      "line": 117,
       "filename": "exports.40.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
       "type": "assert_invalid",
-      "line": 120,
+      "line": 121,
       "filename": "exports.41.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
       "type": "assert_invalid",
-      "line": 124,
+      "line": 125,
       "filename": "exports.42.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
       "type": "assert_invalid",
-      "line": 128,
+      "line": 129,
       "filename": "exports.43.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
-      "type": "module",
-      "line": 135,
+      "type": "assert_invalid",
+      "line": 133,
       "filename": "exports.44.wasm",
-      "module_type": "binary"
+      "module_type": "binary",
+      "text": "duplicate export name"
     },
     {
       "type": "module",
-      "line": 136,
+      "line": 140,
       "filename": "exports.45.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 137,
+      "line": 141,
       "filename": "exports.46.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 139,
+      "line": 142,
       "filename": "exports.47.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 140,
+      "line": 144,
       "filename": "exports.48.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 141,
+      "line": 145,
       "filename": "exports.49.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 142,
+      "line": 146,
       "filename": "exports.50.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 143,
+      "line": 147,
       "filename": "exports.51.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 144,
+      "line": 148,
       "filename": "exports.52.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 145,
+      "line": 149,
       "filename": "exports.53.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 146,
+      "line": 150,
       "filename": "exports.54.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 147,
+      "line": 151,
       "filename": "exports.55.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 148,
+      "line": 152,
       "filename": "exports.56.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 149,
+      "line": 153,
       "filename": "exports.57.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 150,
+      "line": 154,
       "filename": "exports.58.wasm",
       "module_type": "binary"
     },
     {
-      "type": "assert_invalid",
+      "type": "module",
       "line": 155,
       "filename": "exports.59.wasm",
-      "module_type": "binary",
-      "text": "unknown table"
+      "module_type": "binary"
     },
     {
       "type": "assert_invalid",
-      "line": 159,
+      "line": 160,
       "filename": "exports.60.wasm",
       "module_type": "binary",
       "text": "unknown table"
     },
     {
       "type": "assert_invalid",
-      "line": 163,
+      "line": 164,
       "filename": "exports.61.wasm",
       "module_type": "binary",
       "text": "unknown table"
     },
     {
       "type": "assert_invalid",
-      "line": 167,
+      "line": 168,
       "filename": "exports.62.wasm",
       "module_type": "binary",
-      "text": "duplicate export name"
+      "text": "unknown table"
     },
     {
       "type": "assert_invalid",
-      "line": 171,
+      "line": 172,
       "filename": "exports.63.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
       "type": "assert_invalid",
-      "line": 175,
+      "line": 176,
       "filename": "exports.64.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
       "type": "assert_invalid",
-      "line": 179,
+      "line": 180,
       "filename": "exports.65.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
       "type": "assert_invalid",
-      "line": 183,
+      "line": 184,
       "filename": "exports.66.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
-      "type": "module",
-      "line": 190,
+      "type": "assert_invalid",
+      "line": 188,
       "filename": "exports.67.wasm",
-      "module_type": "binary"
+      "module_type": "binary",
+      "text": "duplicate export name"
     },
     {
       "type": "module",
-      "line": 191,
+      "line": 195,
       "filename": "exports.68.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 195,
+      "line": 196,
       "filename": "exports.69.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 196,
+      "line": 200,
       "filename": "exports.70.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 197,
+      "line": 201,
       "filename": "exports.71.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 198,
+      "line": 202,
       "filename": "exports.72.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 199,
+      "line": 203,
       "filename": "exports.73.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 200,
+      "line": 204,
       "filename": "exports.74.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 201,
+      "line": 205,
       "filename": "exports.75.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 202,
+      "line": 206,
       "filename": "exports.76.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 203,
+      "line": 207,
       "filename": "exports.77.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 204,
+      "line": 208,
       "filename": "exports.78.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 205,
+      "line": 209,
       "filename": "exports.79.wasm",
       "module_type": "binary"
     },
     {
       "type": "module",
-      "line": 206,
+      "line": 210,
       "filename": "exports.80.wasm",
       "module_type": "binary"
     },
     {
-      "type": "assert_invalid",
+      "type": "module",
       "line": 211,
       "filename": "exports.81.wasm",
-      "module_type": "binary",
-      "text": "unknown memory"
+      "module_type": "binary"
     },
     {
       "type": "assert_invalid",
-      "line": 215,
+      "line": 216,
       "filename": "exports.82.wasm",
       "module_type": "binary",
       "text": "unknown memory"
     },
     {
       "type": "assert_invalid",
-      "line": 219,
+      "line": 220,
       "filename": "exports.83.wasm",
       "module_type": "binary",
       "text": "unknown memory"
     },
     {
       "type": "assert_invalid",
-      "line": 223,
+      "line": 224,
       "filename": "exports.84.wasm",
       "module_type": "binary",
-      "text": "duplicate export name"
+      "text": "unknown memory"
     },
     {
       "type": "assert_invalid",
-      "line": 232,
+      "line": 228,
       "filename": "exports.85.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
       "type": "assert_invalid",
-      "line": 236,
+      "line": 237,
       "filename": "exports.86.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     },
     {
       "type": "assert_invalid",
-      "line": 240,
+      "line": 241,
       "filename": "exports.87.wasm",
+      "module_type": "binary",
+      "text": "duplicate export name"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 245,
+      "filename": "exports.88.wasm",
       "module_type": "binary",
       "text": "duplicate export name"
     }

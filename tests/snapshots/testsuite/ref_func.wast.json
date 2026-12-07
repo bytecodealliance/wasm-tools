@@ -207,6 +207,13 @@
       "filename": "ref_func.5.wasm",
       "module_type": "binary",
       "text": "undeclared function reference"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 117,
+      "filename": "ref_func.6.wasm",
+      "module_type": "binary",
+      "text": "undeclared function reference"
     }
   ]
 }

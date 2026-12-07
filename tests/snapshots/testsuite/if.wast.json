@@ -3434,6 +3434,34 @@
       "filename": "if.116.wat",
       "module_type": "text",
       "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1567,
+      "filename": "if.117.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1571,
+      "filename": "if.118.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1575,
+      "filename": "if.119.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1579,
+      "filename": "if.120.wat",
+      "module_type": "text",
+      "text": "unexpected token"
     }
   ]
 }
