@@ -127,7 +127,10 @@ impl<'a> Dwarf<'a> {
             gimli::DW_AT_comp_dir,
             AttributeValue::StringRef(comp_dir_ref),
         );
-        cu.set(gimli::DW_AT_low_pc, AttributeValue::Data4(0));
+        cu.set(
+            gimli::DW_AT_low_pc,
+            AttributeValue::Address(Address::Constant(0)),
+        );
 
         // Build a lookup table for defined function index to its name.
         let mut func_names = HashMap::new();
