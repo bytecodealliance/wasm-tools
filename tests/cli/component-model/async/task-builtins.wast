@@ -1,4 +1,4 @@
-;; RUN: wast --assert default --snapshot tests/snapshots % -f cm-async
+;; RUN: wast --assert default --snapshot tests/snapshots % -f cm-async,-cm-threading
 
 ;; backpressure.set -- removed from the spec
 (assert_malformed

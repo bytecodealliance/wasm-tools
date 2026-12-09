@@ -297,7 +297,7 @@ define_wasm_features! {
         ///
         /// Corresponds to the 🧵 character in
         /// <https://github.com/WebAssembly/component-model/blob/main/design/mvp/Explainer.md>.
-        pub cm_threading: CM_THREADING(1 << 30) = false;
+        pub cm_threading: CM_THREADING(1 << 30) = true;
         /// Gates some intrinsics being marked with `error-context` in the component
         /// model async proposal.
         ///
