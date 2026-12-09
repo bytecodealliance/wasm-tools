@@ -4427,20 +4427,23 @@ where
         Ok(())
     }
     fn visit_ref_i31(&mut self) -> Self::Output {
+        self.features.check_ref_type(RefType::I31, self.offset)?;
         self.pop_operand(Some(ValType::I32))?;
         self.push_operand(ValType::Ref(RefType::I31))
     }
     fn visit_ref_i31_shared(&mut self) -> Self::Output {
+        let ty = RefType::I31.shared().expect("i31 is abstract");
+        self.features.check_ref_type(ty, self.offset)?;
         self.pop_operand(Some(ValType::I32))?;
-        self.push_operand(ValType::Ref(
-            RefType::I31.shared().expect("i31 is abstract"),
-        ))
+        self.push_operand(ValType::Ref(ty))
     }
     fn visit_i31_get_s(&mut self) -> Self::Output {
+        self.features.check_ref_type(RefType::I31, self.offset)?;
         self.pop_maybe_shared_ref(AbstractHeapType::I31)?;
         self.push_operand(ValType::I32)
     }
     fn visit_i31_get_u(&mut self) -> Self::Output {
+        self.features.check_ref_type(RefType::I31, self.offset)?;
         self.pop_maybe_shared_ref(AbstractHeapType::I31)?;
         self.push_operand(ValType::I32)
     }

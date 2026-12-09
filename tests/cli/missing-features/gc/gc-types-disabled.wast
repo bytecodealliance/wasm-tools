@@ -32,3 +32,29 @@
     (type (struct))
   )
   "cannot define struct types")
+
+;; The i31 instructions produce or consume `i31ref` values without naming the
+;; type in an immediate, so they must be rejected explicitly.
+(assert_invalid
+  (module
+    (func (drop (ref.i31 (i32.const 0))))
+  )
+  "gc types are disallowed")
+
+(assert_invalid
+  (module
+    (func (result i32) (i31.get_s (ref.i31 (i32.const 3))))
+  )
+  "gc types are disallowed")
+
+(assert_invalid
+  (module
+    (func (result i32) unreachable i31.get_s)
+  )
+  "gc types are disallowed")
+
+(assert_invalid
+  (module
+    (func (result i32) unreachable i31.get_u)
+  )
+  "gc types are disallowed")
