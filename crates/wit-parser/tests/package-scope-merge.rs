@@ -110,7 +110,7 @@ flags style {
 
 interface api {
   move-to: func(p: point);
-  style: func() -> style;
+  get-style: func() -> style;
 }
 
 world w {

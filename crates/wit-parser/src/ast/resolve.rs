@@ -1144,22 +1144,21 @@ impl<'a> Resolver<'a> {
         for field in fields {
             match field {
                 ast::InterfaceItem::Func(f) => {
-                    // A same-named package-scope or file-level type must stay
-                    // visible while the signature is resolved. When no type is
-                    // already visible, record the function first so a signature
-                    // that mentions it reports a function rather than an unknown
-                    // name. `or_insert` leaves an existing type in place and lets
-                    // a getter/setter pair share the unmangled name.
-                    let type_visible = self.type_lookup.contains_key(f.name.name)
-                        || self.package_types.contains_key(f.name.name)
-                        || self
-                            .ast_type_items
-                            .get(self.cur_ast_index)
-                            .is_some_and(|items| items.contains_key(f.name.name));
-                    if !type_visible {
-                        self.type_lookup
-                            .insert(f.name.name, (TypeOrItem::Item("function"), f.name.span));
+                    // A function may not shadow a package-scope type.
+                    if self.package_types.contains_key(f.name.name) {
+                        return Err(ParseError::new_syntax(
+                            f.name.span,
+                            format!(
+                                "function `{}` conflicts with package-scope type `{}`",
+                                f.name.name, f.name.name
+                            ),
+                        ));
                     }
+                    // Record that this name is a function so that attempts to
+                    // reference it as a type produce a helpful error.
+                    self.type_lookup
+                        .entry(f.name.name)
+                        .or_insert((TypeOrItem::Item("function"), f.name.span));
                     let (name, kind) = freestanding_func(f.name.name, &f.func);
                     let func = self.resolve_function(
                         &f.docs,
@@ -1169,9 +1168,6 @@ impl<'a> Resolver<'a> {
                         &f.func,
                         kind,
                     )?;
-                    self.type_lookup
-                        .entry(f.name.name)
-                        .or_insert((TypeOrItem::Item("function"), f.name.span));
                     names.define(&func.name, f.name.span)?;
                     funcs.push(func);
                 }

@@ -6,8 +6,7 @@ flags style {
 }
 
 interface api {
-  /// Function may share a name with a package-scope type; the return type
-  /// still resolves to the package type.
+  /// A function may not shadow a package-scope type.
   style: func() -> style;
 }
 
