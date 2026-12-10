@@ -175,14 +175,21 @@
       "text": "immutable field"
     },
     {
+      "type": "assert_malformed",
+      "line": 143,
+      "filename": "struct.9.wat",
+      "module_type": "text",
+      "text": "i32 constant out of range"
+    },
+    {
       "type": "module",
-      "line": 145,
-      "filename": "struct.9.wasm",
+      "line": 153,
+      "filename": "struct.10.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_trap",
-      "line": 155,
+      "line": 163,
       "action": {
         "type": "invoke",
         "field": "struct.get-null",
@@ -192,7 +199,7 @@
     },
     {
       "type": "assert_trap",
-      "line": 156,
+      "line": 164,
       "action": {
         "type": "invoke",
         "field": "struct.set-null",
@@ -202,13 +209,13 @@
     },
     {
       "type": "module",
-      "line": 160,
-      "filename": "struct.10.wasm",
+      "line": 168,
+      "filename": "struct.11.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 219,
+      "line": 227,
       "action": {
         "type": "invoke",
         "field": "get_packed_g0_0",
@@ -227,7 +234,7 @@
     },
     {
       "type": "assert_return",
-      "line": 220,
+      "line": 228,
       "action": {
         "type": "invoke",
         "field": "get_packed_g1_0",
@@ -246,7 +253,7 @@
     },
     {
       "type": "assert_return",
-      "line": 221,
+      "line": 229,
       "action": {
         "type": "invoke",
         "field": "get_packed_g0_1",
@@ -265,7 +272,7 @@
     },
     {
       "type": "assert_return",
-      "line": 222,
+      "line": 230,
       "action": {
         "type": "invoke",
         "field": "get_packed_g1_1",
@@ -284,7 +291,7 @@
     },
     {
       "type": "assert_return",
-      "line": 223,
+      "line": 231,
       "action": {
         "type": "invoke",
         "field": "get_packed_g0_2",
@@ -303,7 +310,7 @@
     },
     {
       "type": "assert_return",
-      "line": 224,
+      "line": 232,
       "action": {
         "type": "invoke",
         "field": "get_packed_g1_2",
@@ -322,7 +329,7 @@
     },
     {
       "type": "assert_return",
-      "line": 225,
+      "line": 233,
       "action": {
         "type": "invoke",
         "field": "get_packed_g0_3",
@@ -341,7 +348,7 @@
     },
     {
       "type": "assert_return",
-      "line": 226,
+      "line": 234,
       "action": {
         "type": "invoke",
         "field": "get_packed_g1_3",
@@ -360,7 +367,7 @@
     },
     {
       "type": "assert_return",
-      "line": 228,
+      "line": 236,
       "action": {
         "type": "invoke",
         "field": "set_get_packed_g0_1",
@@ -384,7 +391,7 @@
     },
     {
       "type": "assert_return",
-      "line": 229,
+      "line": 237,
       "action": {
         "type": "invoke",
         "field": "set_get_packed_g0_3",

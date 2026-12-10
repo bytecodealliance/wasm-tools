@@ -1,4 +1,4 @@
-;; RUN: wast % --assert default --snapshot tests/snapshots -f cm-map
+;; RUN: wast % --assert default --snapshot tests/snapshots -f cm-map,cm-error-context
 
 (component
   (core module $m
@@ -97,3 +97,58 @@
     (type $own (own $res))
     (type (map $own u32)))
   "invalid map key type")
+
+;; map values can't contain handles
+(component
+  (type (stream (map string u32)))
+  (type (future (map string u32)))
+)
+(assert_invalid
+  (component
+    (type $r (resource (rep i32)))
+    (type (map u32 (own $r))))
+  "map value type cannot contain a handle")
+(assert_invalid
+  (component
+    (type $r (resource (rep i32)))
+    (type (map string (option (borrow $r)))))
+  "map value type cannot contain a handle")
+(assert_invalid
+  (component (type (map string (record (field "f" (future u8))))))
+  "map value type cannot contain a handle")
+(assert_invalid
+  (component (type (map u8 (list (stream u8)))))
+  "map value type cannot contain a handle")
+(assert_invalid
+  (component (type (map u8 (tuple u32 error-context))))
+  "map value type cannot contain a handle")
+(assert_invalid
+  (component
+    (import "r" (type $r (sub resource)))
+    (type $v (variant (case "a") (case "b" (own $r))))
+    (import "f" (func (param "m" (map string (map string $v))))))
+  "map value type cannot contain a handle")
+
+;; map values in scripts: entries keep their order and duplicate keys
+(component
+  (core module $m
+    (memory (export "memory") 1)
+    (func (export "echo") (param i32 i32) (result i32) unreachable)
+    (func (export "realloc") (param i32 i32 i32 i32) (result i32) unreachable)
+  )
+  (core instance $i (instantiate $m))
+  (func (export "echo") (param "m" (map u32 string)) (result (map u32 string))
+    (canon lift (core func $i "echo") (memory (core memory $i "memory")) (realloc (core func $i "realloc")))
+  )
+)
+(assert_return (invoke "echo" (map.const)) (map.const))
+(assert_return
+  (invoke "echo"
+    (map.const
+      (entry (u32.const 2) (str.const "a"))
+      (entry (u32.const 1) (str.const "b"))
+      (entry (u32.const 2) (str.const "c"))))
+  (map.const
+    (entry (u32.const 2) (str.const "a"))
+    (entry (u32.const 1) (str.const "b"))
+    (entry (u32.const 2) (str.const "c"))))

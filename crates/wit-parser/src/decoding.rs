@@ -2,8 +2,7 @@ use crate::*;
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
-use anyhow::Result;
-use anyhow::{Context, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use core::mem;
 use std::io::Read;
 use wasmparser::Chunk;
@@ -60,17 +59,12 @@ impl ComponentInfo {
             let chunk = cur.parse(&buffer, eof)?;
             let (payload, consumed) = match chunk {
                 Chunk::NeedMoreData(hint) => {
-                    assert!(!eof); // otherwise an error would be returned
+                    ensure!(!eof, "unexpected end of input"); // otherwise an error would be returned
 
-                    // Use the hint to preallocate more space, then read
-                    // some more data into our buffer.
-                    //
-                    // Note that the buffer management here is not ideal,
-                    // but it's compact enough to fit in an example!
-                    let len = buffer.len();
-                    buffer.extend((0..hint).map(|_| 0u8));
-                    let n = reader.read(&mut buffer[len..])?;
-                    buffer.truncate(len + n);
+                    // Read up to the hint into our buffer, which grows with
+                    // what is read: the hint comes from the input, so it may
+                    // be far more than there is.
+                    let n = (&mut reader).take(hint as u64).read_to_end(&mut buffer)?;
                     eof = n == 0;
                     continue;
                 }
@@ -95,9 +89,10 @@ impl ComponentInfo {
                         let import = import?;
                         let ty = validator
                             .types(0)
-                            .unwrap()
-                            .component_item_for_import(import.name.name)
-                            .unwrap();
+                            .and_then(|t| t.component_item_for_import(import.name.name))
+                            .with_context(|| {
+                                format!("no type for import `{}`", import.name.name)
+                            })?;
                         externs.push((import.name.name.to_string(), Extern::Import(ty.clone())));
                     }
                 }
@@ -106,9 +101,10 @@ impl ComponentInfo {
                         let export = export?;
                         let ty = validator
                             .types(0)
-                            .unwrap()
-                            .component_item_for_export(export.name.name)
-                            .unwrap();
+                            .and_then(|t| t.component_item_for_export(export.name.name))
+                            .with_context(|| {
+                                format!("no type for export `{}`", export.name.name)
+                            })?;
                         externs.push((export.name.name.to_string(), Extern::Export(ty.clone())));
                     }
                 }
@@ -140,7 +136,7 @@ impl ComponentInfo {
         }
 
         Ok(Self {
-            types: types.unwrap(),
+            types: types.context("component has no end")?,
             externs,
             package_metadata: _package_metadata,
         })
@@ -199,12 +195,12 @@ impl ComponentInfo {
         for (name, item) in self.externs.iter() {
             let export = match item {
                 Extern::Export(e) => e,
-                _ => unreachable!(),
+                _ => bail!("WIT package import `{name}` is not supported"),
             };
             if pkg.is_some() {
                 bail!("more than one top-level exported component type found");
             }
-            let name = crate::parse_component_name(name).unwrap();
+            let name = crate::parse_component_name(name)?;
             pkg = Some(
                 decoder
                     .decode_v1_package(&name, export)
@@ -213,7 +209,7 @@ impl ComponentInfo {
         }
 
         let pkg = pkg.ok_or_else(|| anyhow!("no exported component type found"))?;
-        let (mut resolve, package) = decoder.finish(pkg);
+        let (mut resolve, package) = decoder.finish(pkg)?;
         if let Some(package_metadata) = &self.package_metadata {
             package_metadata.inject(&mut resolve, package)?;
         }
@@ -300,7 +296,11 @@ impl ComponentInfo {
                         );
                     }
 
-                    let name = component.exports.keys().nth(0).unwrap();
+                    let name = component
+                        .exports
+                        .keys()
+                        .nth(0)
+                        .context("expected an export")?;
 
                     let item = &component.exports[name];
                     let name = match item.ty {
@@ -318,7 +318,10 @@ impl ComponentInfo {
                             )?;
                             package_name
                         }
-                        _ => unreachable!(),
+                        _ => bail!(
+                            "cannot represent this component in WIT: package export `{name}` is \
+                             not an instance or component"
+                        ),
                     };
 
                     if let Some(pkg_name) = pkg_name.as_ref() {
@@ -331,7 +334,7 @@ impl ComponentInfo {
                         pkg_name.replace(name);
                     }
                 }
-                _ => unreachable!(),
+                _ => bail!("WIT package export `{export_name}` is not a component type"),
             }
         }
 
@@ -356,7 +359,7 @@ impl ComponentInfo {
             bail!("no exported component type found");
         };
 
-        let (mut resolve, package) = decoder.finish(pkg);
+        let (mut resolve, package) = decoder.finish(pkg)?;
         if let Some(package_metadata) = &self.package_metadata {
             package_metadata.inject(&mut resolve, package)?;
         }
@@ -364,7 +367,10 @@ impl ComponentInfo {
     }
 
     fn decode_component(&self) -> Result<(Resolve, WorldId)> {
-        assert!(self.is_wit_package().is_none());
+        ensure!(
+            self.is_wit_package().is_none(),
+            "expected a component, not a WIT package"
+        );
         let mut decoder = WitPackageDecoder::new(&self.types);
         // Note that this name is arbitrarily chosen. We may one day perhaps
         // want to encode this in the component binary format itself, but for
@@ -412,7 +418,7 @@ impl ComponentInfo {
             }
         }
 
-        let (mut resolve, pkg) = decoder.finish(package);
+        let (mut resolve, pkg) = decoder.finish(package)?;
         if let Some(package_metadata) = &self.package_metadata {
             package_metadata.inject(&mut resolve, pkg)?;
         }
@@ -533,7 +539,7 @@ pub fn decode_world(wasm: &[u8]) -> Result<(Resolve, WorldId)> {
     if exports[0].ty.is_some() {
         bail!("expected an un-ascribed exported type");
     }
-    let types = types.as_ref().unwrap();
+    let types = types.as_ref().context("component has no end")?;
     let world = match types.as_ref().component_any_type_at(exports[0].index) {
         ComponentAnyTypeId::Component(c) => c,
         _ => bail!("expected an exported component type"),
@@ -544,9 +550,13 @@ pub fn decode_world(wasm: &[u8]) -> Result<(Resolve, WorldId)> {
     let mut worlds = IndexMap::default();
     let mut pkg_types = IndexMap::default();
     let ty = &types[world];
-    assert_eq!(ty.imports.len(), 0);
-    assert_eq!(ty.exports.len(), 1);
-    let name = ty.exports.keys().nth(0).unwrap();
+    if ty.imports.len() != 0 || ty.exports.len() != 1 {
+        bail!(
+            "cannot represent this component in WIT: expected an exported component type with \
+             no imports and one export"
+        );
+    }
+    let name = ty.exports.keys().nth(0).context("expected an export")?;
     let name = decoder.decode_world(
         name,
         &ty.exports[0],
@@ -562,10 +572,14 @@ pub fn decode_world(wasm: &[u8]) -> Result<(Resolve, WorldId)> {
         worlds,
         types: pkg_types,
         docs: Default::default(),
-    });
+    })?;
     // The package decoded here should only have a single world so extract that
     // here to return.
-    let world = *resolve.packages[pkg].worlds.iter().next().unwrap().1;
+    let world = *resolve.packages[pkg]
+        .worlds
+        .values()
+        .next()
+        .context("expected a world")?;
     Ok((resolve, world))
 }
 
@@ -614,7 +628,7 @@ impl WitPackageDecoder<'_> {
                 created: ComponentAnyTypeId::Component(id),
                 ..
             } => &self.types[id],
-            _ => unreachable!(),
+            _ => bail!("package `{name}` is not a component type"),
         };
 
         let mut package = Package {
@@ -648,10 +662,31 @@ impl WitPackageDecoder<'_> {
         }
 
         for (name, ty) in ty.exports.iter() {
+            // Everything a package exports is part of that package, so its
+            // name must agree with the package's, version included.
+            if let Ok(parsed) = crate::parse_component_name(name) {
+                if let ComponentNameKind::Interface(iface) = parsed.kind() {
+                    if iface.to_package_name(ty)? != package.name {
+                        bail!(
+                            "cannot represent this component in WIT: package export `{name}` \
+                             is not in package `{}`",
+                            package.name
+                        );
+                    }
+                }
+            }
             match ty.ty {
                 ComponentEntityType::Instance(_) => {
-                    self.register_interface(name.as_str(), ty, &mut fields)
+                    let (key, _) = self
+                        .register_interface(name.as_str(), ty, &mut fields)
                         .with_context(|| format!("failed to process export `{name}`"))?;
+                    // An interface in a package needs a name to be part of it.
+                    if let WorldKey::Name(_) = key {
+                        bail!(
+                            "cannot represent this component in WIT: package export `{name}` \
+                             doesn't have an interface's name"
+                        );
+                    }
                 }
                 ComponentEntityType::Component(idx) => {
                     let ty = &self.types[idx];
@@ -762,7 +797,7 @@ impl WitPackageDecoder<'_> {
         // same type that this package exported under the import's unqualified
         // label. A foreign dependency's bound is a restated definition that no
         // local export refers to, so it never matches.
-        let Some(prev) = self.find_alias(referenced) else {
+        let Some(prev) = find_alias(&self.types, &self.type_map, referenced) else {
             return Ok(None);
         };
         if fields.types.get(&type_name) != Some(&prev) {
@@ -859,7 +894,7 @@ impl WitPackageDecoder<'_> {
     ) -> Result<PackageName> {
         let ty = match item.ty {
             ComponentEntityType::Component(ty) => &self.types[ty],
-            _ => unreachable!(),
+            _ => bail!("cannot represent this component in WIT: export `{name}` is not a world"),
         };
         let kebab_name = self
             .parse_component_name(name)
@@ -998,6 +1033,7 @@ impl WitPackageDecoder<'_> {
             None => (false, self.extract_dep_interface(name, item)?),
         };
         let owner = TypeOwner::Interface(interface);
+        let iface = name;
         for (name, item) in ty.exports.iter() {
             log::debug!("decoding import instance export `{name}`");
             match item.ty {
@@ -1029,15 +1065,27 @@ impl WitPackageDecoder<'_> {
                         // roundtripping assertions during fuzzing.
                         Some(id) => {
                             log::debug!("type already exist");
+                            self.check_type_origin_agrees(interface, iface, id, name, referenced)?;
                             match referenced {
                                 ComponentAnyTypeId::Defined(ty) => {
                                     self.register_defined(id, &self.types[ty])?;
                                 }
                                 ComponentAnyTypeId::Resource(_) => {}
-                                _ => unreachable!(),
+                                _ => bail!(
+                                    "cannot represent this component in WIT: type `{name}` is a \
+                                     component, instance or function type"
+                                ),
                             }
+                            // Imports sharing an instance type see the same
+                            // `created` again, which is fine if it's for the
+                            // same type of the same interface.
                             let prev = self.type_map.insert(created, id);
-                            assert!(prev.is_none());
+                            // `created` should map to either a new type `id` or an already known,
+                            // exactly the same `id`.
+                            ensure!(
+                                prev.is_none() || prev == Some(id),
+                                "type export `{name}` was already mapped to a different type",
+                            );
                         }
 
                         // If the name is not defined, however, then there's two
@@ -1061,7 +1109,10 @@ impl WitPackageDecoder<'_> {
                             let prev = self.resolve.interfaces[interface]
                                 .types
                                 .insert(name.to_string(), id);
-                            assert!(prev.is_none());
+                            ensure!(
+                                prev.is_none(),
+                                "type export `{name}` is already defined in this interface",
+                            );
                         }
                     }
                 }
@@ -1082,10 +1133,14 @@ impl WitPackageDecoder<'_> {
                         bail!("instance function export `{name}` not defined in interface");
                     }
                     let func = self.convert_function(name.as_str(), item, owner)?;
+                    self.check_function_kind_agrees(interface, iface, name, &func)?;
                     let prev = self.resolve.interfaces[interface]
                         .functions
                         .insert(name.to_string(), func);
-                    assert!(prev.is_none());
+                    ensure!(
+                        prev.is_none(),
+                        "function export `{name}` is already defined in this interface",
+                    );
                 }
 
                 _ => bail!("instance type export `{name}` is not a type"),
@@ -1095,23 +1150,78 @@ impl WitPackageDecoder<'_> {
         Ok(interface)
     }
 
-    fn find_alias(&self, id: ComponentAnyTypeId) -> Option<TypeId> {
-        // Consult `type_map` for `referenced` or anything in its
-        // chain of aliases to determine what it maps to. This may
-        // bottom out in `None` in the case that this type is
-        // just now being defined, but this should otherwise follow
-        // chains of aliases to determine what exactly this was a
-        // `use` of if it exists.
-        let mut prev = None;
-        let mut cur = id;
-        while prev.is_none() {
-            prev = self.type_map.get(&cur).copied();
-            cur = match self.types.as_ref().peel_alias(cur) {
-                Some(next) => next,
-                None => break,
-            };
+    /// Returns whether `ty` is a named type of an interface other than
+    /// `interface`, meaning that `interface` can only refer to it via a `use`.
+    fn is_from_other_interface(&self, ty: TypeId, interface: InterfaceId) -> bool {
+        let ty = &self.resolve.types[ty];
+        ty.name.is_some() && matches!(ty.owner, TypeOwner::Interface(i) if i != interface)
+    }
+
+    /// Checks that this use of `interface` takes its type `name` from the same
+    /// place as the use that first defined it.
+    ///
+    /// Decoding merges every use of an interface into one, and the type
+    /// recorded for `name` (`existing`) keeps whatever `use` the first use of
+    /// the interface had.
+    fn check_type_origin_agrees(
+        &self,
+        interface: InterfaceId,
+        iface: &str,
+        existing: TypeId,
+        name: &str,
+        referenced: ComponentAnyTypeId,
+    ) -> Result<()> {
+        let used_here = find_alias(&self.types, &self.type_map, referenced)
+            .filter(|t| self.is_from_other_interface(*t, interface));
+        let used_before = match self.resolve.types[existing].kind {
+            TypeDefKind::Type(Type::Id(t)) if self.is_from_other_interface(t, interface) => Some(t),
+            _ => None,
+        };
+        if used_here != used_before {
+            bail!(
+                "cannot represent this component in WIT: uses of interface \
+                 `{iface}` disagree on where its type `{name}` comes from"
+            );
         }
-        prev
+        Ok(())
+    }
+
+    /// Checks that `func`, a function of `interface` being added lazily, doesn't
+    /// clash in WIT with one an earlier use of `interface` already added.
+    ///
+    /// The `functions` map is keyed by the core wasm name, so the
+    /// "already defined" check on insertion only catches two uses with the very
+    /// same name. Different kinds of function have different core names but can
+    /// share one name in WIT, e.g. `[method]r.f` and `[static]r.f` are both `f`
+    /// on resource `r`. Merging uses of an interface can combine them, and
+    /// that is only a problem later: nothing fails on the merged `Resolve`, but
+    /// its WIT would have two functions `f` on `r`. So it has to be caught here,
+    /// while the uses are still being merged. A getter and a setter of one name
+    /// are fine together.
+    fn check_function_kind_agrees(
+        &self,
+        interface: InterfaceId,
+        iface: &str,
+        name: &str,
+        func: &Function,
+    ) -> Result<()> {
+        let wit_name = |f: &Function| {
+            let setter = matches!(
+                f.kind,
+                FunctionKind::Setter
+                    | FunctionKind::MethodSetter(_)
+                    | FunctionKind::StaticSetter(_)
+            );
+            (f.kind.resource(), f.item_name().to_string(), setter)
+        };
+        let functions = &self.resolve.interfaces[interface].functions;
+        if functions.values().any(|f| wit_name(f) == wit_name(func)) {
+            bail!(
+                "cannot represent this component in WIT: uses of interface `{iface}` \
+                 disagree on what kind of function `{name}` is"
+            );
+        }
+        Ok(())
     }
 
     /// This will parse the `name_string` as a component model ID string and
@@ -1121,7 +1231,7 @@ impl WitPackageDecoder<'_> {
         name_string: &str,
         item: &ComponentItem,
     ) -> Result<InterfaceId> {
-        let name = crate::parse_component_name(name_string).unwrap();
+        let name = crate::parse_component_name(name_string)?;
         let name = match name.kind() {
             ComponentNameKind::Interface(name) => name,
             _ => bail!("package name is not a valid id: {name_string}"),
@@ -1158,9 +1268,8 @@ impl WitPackageDecoder<'_> {
         self.iface_to_package_index.insert(
             interface,
             self.foreign_packages
-                .get_full(&package_name.to_string())
-                .unwrap()
-                .0,
+                .get_index_of(&package_name.to_string())
+                .context("foreign package not registered")?,
         );
         Ok(interface)
     }
@@ -1188,7 +1297,7 @@ impl WitPackageDecoder<'_> {
     ) -> Result<(WorldKey, InterfaceId)> {
         let ty = match item.ty {
             ComponentEntityType::Instance(i) => &self.types[i],
-            _ => unreachable!(),
+            _ => bail!("`{name}` is not an instance"),
         };
         // If this interface's name is already known then that means this is an
         // interface that's both imported and exported.  Use `register_import`
@@ -1222,7 +1331,7 @@ impl WitPackageDecoder<'_> {
                         .register_type_export(name.as_str(), item, owner)
                         .with_context(|| format!("failed to register type export '{name}'"))?;
                     let prev = interface.types.insert(name.to_string(), ty);
-                    assert!(prev.is_none());
+                    ensure!(prev.is_none(), "type `{name}` is defined twice");
                 }
 
                 ComponentEntityType::Func(_) => {
@@ -1230,7 +1339,7 @@ impl WitPackageDecoder<'_> {
                         .convert_function(name.as_str(), item, owner)
                         .with_context(|| format!("failed to convert function '{name}'"))?;
                     let prev = interface.functions.insert(name.to_string(), func);
-                    assert!(prev.is_none());
+                    ensure!(prev.is_none(), "function `{name}` is defined twice");
                 }
                 _ => bail!("instance type export `{name}` is not a type or function"),
             };
@@ -1242,9 +1351,14 @@ impl WitPackageDecoder<'_> {
             // further use comes back to this original definition.
             Some(interface_name) => {
                 let prev = package.interfaces.insert(interface_name, id);
-                assert!(prev.is_none(), "duplicate interface added for {name:?}");
+                if prev.is_some() {
+                    bail!(
+                        "cannot represent this component in WIT: interface `{name}` has the same \
+                         name as another interface in its package"
+                    );
+                }
                 let prev = self.named_interfaces.insert(name.to_string(), id);
-                assert!(prev.is_none());
+                ensure!(prev.is_none(), "interface `{name}` is defined twice");
                 WorldKey::Interface(id)
             }
 
@@ -1275,19 +1389,42 @@ impl WitPackageDecoder<'_> {
         item: &ComponentItem,
         owner: TypeOwner,
     ) -> Result<TypeId> {
+        // A WIT type has a plain name, not one like `a:b/c` or `[method]r.f`.
+        match self.parse_component_name(name)?.kind() {
+            ComponentNameKind::Plain(n) if n.is_bare() => {}
+            _ => bail!(
+                "cannot represent this component in WIT: type `{name}` doesn't have a plain name"
+            ),
+        }
         let (referenced, created) = match item.ty {
             ComponentEntityType::Type {
                 referenced,
                 created,
             } => (referenced, created),
-            _ => unreachable!(),
+            _ => bail!("`{name}` is not a type"),
         };
-        let kind = match self.find_alias(referenced) {
+        let kind = match find_alias(&self.types, &self.type_map, referenced) {
             // If this `TypeId` points to a type which has
             // previously been defined, meaning we're aliasing a
             // prior definition.
             Some(prev) => {
                 log::debug!("type export for `{name}` is an alias");
+                // An interface can only `use` types from other interfaces.
+                // Anything else, such as a type the world imports or an
+                // anonymous type, has no WIT form, and code reading a
+                // `Resolve` assumes it can't happen: `type_interface_dep`
+                // panics on it, which `finish` reaches for interfaces in
+                // foreign packages, and the WIT printer panics on it for
+                // interfaces defined in a world. Catch it here, where the
+                // `use` is created, so that both are covered.
+                if matches!(owner, TypeOwner::Interface(_))
+                    && !matches!(self.resolve.types[prev].owner, TypeOwner::Interface(_))
+                {
+                    bail!(
+                        "cannot represent this component in WIT: type `{name}` refers to a \
+                         type that isn't defined in an interface"
+                    );
+                }
                 TypeDefKind::Type(Type::Id(prev))
             }
 
@@ -1300,7 +1437,10 @@ impl WitPackageDecoder<'_> {
                         .convert_defined(&self.types[ty])
                         .context("failed to convert unaliased type")?,
                     ComponentAnyTypeId::Resource(_) => TypeDefKind::Resource,
-                    _ => unreachable!(),
+                    _ => bail!(
+                        "cannot represent this component in WIT: type `{name}` is a component, \
+                         instance or function type"
+                    ),
                 }
             }
         };
@@ -1323,7 +1463,7 @@ impl WitPackageDecoder<'_> {
                 .entry(owner)
                 .or_insert(HashMap::new())
                 .insert(name.to_string(), ty);
-            assert!(prev.is_none());
+            ensure!(prev.is_none(), "resource `{name}` is defined twice");
         }
 
         // A duplicate mapping here comes from a valid component that WIT cannot
@@ -1415,8 +1555,13 @@ impl WitPackageDecoder<'_> {
             world.exports.insert(name, item);
         }
         let id = self.resolve.worlds.alloc(world);
-        let prev = package.worlds.insert(name, id);
-        assert!(prev.is_none());
+        let prev = package.worlds.insert(name.clone(), id);
+        if prev.is_some() {
+            bail!(
+                "cannot represent this component in WIT: world `{name}` has the same name as \
+                 another world in its package"
+            );
+        }
         Ok(id)
     }
 
@@ -1428,9 +1573,9 @@ impl WitPackageDecoder<'_> {
     ) -> Result<Function> {
         let ty = match item.ty {
             ComponentEntityType::Func(i) => &self.types[i],
-            _ => unreachable!(),
+            _ => bail!("`{name}` is not a function"),
         };
-        let name = crate::parse_component_name(name).unwrap();
+        let name = crate::parse_component_name(name)?;
         let params = ty
             .params
             .iter()
@@ -1457,64 +1602,85 @@ impl WitPackageDecoder<'_> {
             kind: match name.kind() {
                 ComponentNameKind::Plain(plain) => {
                     if plain.accessor.is_some() && ty.async_ {
-                        panic!("function `{name}` is an async accessor (should be impossible)");
+                        bail!("function `{name}` is an async accessor (should be impossible)");
                     }
 
-                    let resource = plain
-                        .resource()
-                        .map(|resource| self.resources[&owner][resource.as_str()]);
-                    match (plain.resource_func, plain.accessor) {
-                        (None, None) => {
-                            if ty.async_ {
-                                FunctionKind::AsyncFreestanding
-                            } else {
-                                FunctionKind::Freestanding
+                    match plain.resource_func {
+                        None => match plain.accessor {
+                            None => {
+                                if ty.async_ {
+                                    FunctionKind::AsyncFreestanding
+                                } else {
+                                    FunctionKind::Freestanding
+                                }
                             }
-                        }
-                        (None, Some(ComponentAccessorKind::Get)) => FunctionKind::Getter,
-                        (None, Some(ComponentAccessorKind::Set)) => FunctionKind::Setter,
+                            Some(ComponentAccessorKind::Get) => FunctionKind::Getter,
+                            Some(ComponentAccessorKind::Set) => FunctionKind::Setter,
+                        },
 
-                        (Some(ResourceFuncKind::Constructor), None) => {
-                            FunctionKind::Constructor(resource.unwrap())
-                        }
-                        (Some(ResourceFuncKind::Constructor), Some(_)) => {
-                            panic!(
-                                "function `{name}` is a constructor with an accessor (should be impossible)"
-                            );
-                        }
+                        Some(resource_func) => {
+                            let Some(resource) = plain.resource() else {
+                                bail!("function `{name}` has no resource (should be impossible)");
+                            };
+                            let Some(&resource) = self
+                                .resources
+                                .get(&owner)
+                                .and_then(|resources| resources.get(resource.as_str()))
+                            else {
+                                bail!(
+                                    "cannot represent this component in WIT: function `{name}` \
+                                     is not next to the definition of its resource `{resource}`"
+                                );
+                            };
 
-                        (Some(ResourceFuncKind::Method), None) => {
-                            if ty.async_ {
-                                FunctionKind::AsyncMethod(resource.unwrap())
-                            } else {
-                                FunctionKind::Method(resource.unwrap())
+                            match (resource_func, plain.accessor) {
+                                (ResourceFuncKind::Constructor, None) => {
+                                    FunctionKind::Constructor(resource)
+                                }
+                                (ResourceFuncKind::Constructor, Some(_)) => {
+                                    bail!(
+                                        "function `{name}` is a constructor with an accessor \
+                                         (should be impossible)"
+                                    );
+                                }
+
+                                (ResourceFuncKind::Method, None) => {
+                                    if ty.async_ {
+                                        FunctionKind::AsyncMethod(resource)
+                                    } else {
+                                        FunctionKind::Method(resource)
+                                    }
+                                }
+                                (ResourceFuncKind::Method, Some(ComponentAccessorKind::Get)) => {
+                                    FunctionKind::MethodGetter(resource)
+                                }
+                                (ResourceFuncKind::Method, Some(ComponentAccessorKind::Set)) => {
+                                    FunctionKind::MethodSetter(resource)
+                                }
+
+                                (ResourceFuncKind::Static, None) => {
+                                    if ty.async_ {
+                                        FunctionKind::AsyncStatic(resource)
+                                    } else {
+                                        FunctionKind::Static(resource)
+                                    }
+                                }
+                                (ResourceFuncKind::Static, Some(ComponentAccessorKind::Get)) => {
+                                    FunctionKind::StaticGetter(resource)
+                                }
+                                (ResourceFuncKind::Static, Some(ComponentAccessorKind::Set)) => {
+                                    FunctionKind::StaticSetter(resource)
+                                }
                             }
-                        }
-                        (Some(ResourceFuncKind::Method), Some(ComponentAccessorKind::Get)) => {
-                            FunctionKind::MethodGetter(resource.unwrap())
-                        }
-                        (Some(ResourceFuncKind::Method), Some(ComponentAccessorKind::Set)) => {
-                            FunctionKind::MethodSetter(resource.unwrap())
-                        }
-
-                        (Some(ResourceFuncKind::Static), None) => {
-                            if ty.async_ {
-                                FunctionKind::AsyncStatic(resource.unwrap())
-                            } else {
-                                FunctionKind::Static(resource.unwrap())
-                            }
-                        }
-                        (Some(ResourceFuncKind::Static), Some(ComponentAccessorKind::Get)) => {
-                            FunctionKind::StaticGetter(resource.unwrap())
-                        }
-                        (Some(ResourceFuncKind::Static), Some(ComponentAccessorKind::Set)) => {
-                            FunctionKind::StaticSetter(resource.unwrap())
                         }
                     }
                 }
 
-                // Functions shouldn't have ID-based names at this time.
-                ComponentNameKind::Interface(_) => unreachable!(),
+                // Functions can't have ID-based names in WIT.
+                ComponentNameKind::Interface(_) => bail!(
+                    "cannot represent this component in WIT: function `{name}` has an interface's \
+                     name"
+                ),
             },
 
             // Note that this name includes "name mangling" such as
@@ -1566,7 +1732,7 @@ impl WitPackageDecoder<'_> {
             | TypeDefKind::Flags(_) => {
                 bail!("unexpected unnamed type of kind '{}'", kind.as_str());
             }
-            TypeDefKind::Unknown => unreachable!(),
+            TypeDefKind::Unknown => bail!("unexpected unknown type"),
         }
         let ty = self.resolve.types.alloc(TypeDef {
             name: None,
@@ -1578,7 +1744,7 @@ impl WitPackageDecoder<'_> {
             external_id: None,
         });
         let prev = self.type_map.insert(id.into(), ty);
-        assert!(prev.is_none());
+        ensure!(prev.is_none(), "anonymous type was already decoded");
         Ok(Type::Id(ty))
     }
 
@@ -1697,13 +1863,19 @@ impl WitPackageDecoder<'_> {
 
             ComponentDefinedType::Own(id) => {
                 let key: ComponentAnyTypeId = (*id).into();
-                let id = self.type_map[&key];
+                let id = *self
+                    .type_map
+                    .get(&key)
+                    .context("handle to an unknown resource")?;
                 Ok(TypeDefKind::Handle(Handle::Own(id)))
             }
 
             ComponentDefinedType::Borrow(id) => {
                 let key: ComponentAnyTypeId = (*id).into();
-                let id = self.type_map[&key];
+                let id = *self
+                    .type_map
+                    .get(&key)
+                    .context("handle to an unknown resource")?;
                 Ok(TypeDefKind::Handle(Handle::Borrow(id)))
             }
 
@@ -1749,12 +1921,13 @@ impl WitPackageDecoder<'_> {
     /// their topological ordering within the returned `Resolve`.
     ///
     /// Takes the root package as an argument to insert.
-    fn finish(mut self, package: Package) -> (Resolve, PackageId) {
+    fn finish(mut self, package: Package) -> Result<(Resolve, PackageId)> {
         // Build a topological ordering is then calculated by visiting all the
         // transitive dependencies of packages.
         let mut order = IndexSet::default();
+        let mut visiting = HashSet::new();
         for i in 0..self.foreign_packages.len() {
-            self.visit_package(i, &mut order);
+            self.visit_package(i, &mut order, &mut visiting)?;
         }
 
         // Using the topological ordering create a temporary map from
@@ -1774,21 +1947,25 @@ impl WitPackageDecoder<'_> {
         // .. and finally insert the packages, in their final topological
         // ordering, into the returned array.
         for (_idx, (_url, pkg)) in deps {
-            self.insert_package(pkg);
+            self.insert_package(pkg)?;
         }
 
-        let id = self.insert_package(package);
-        assert!(self.resolve.worlds.iter().all(|(_, w)| w.package.is_some()));
-        assert!(
+        let id = self.insert_package(package)?;
+        ensure!(
+            self.resolve.worlds.iter().all(|(_, w)| w.package.is_some()),
+            "a world isn't in any package"
+        );
+        ensure!(
             self.resolve
                 .interfaces
                 .iter()
-                .all(|(_, i)| i.package.is_some())
+                .all(|(_, i)| i.package.is_some()),
+            "an interface isn't in any package"
         );
-        (self.resolve, id)
+        Ok((self.resolve, id))
     }
 
-    fn insert_package(&mut self, package: Package) -> PackageId {
+    fn insert_package(&mut self, package: Package) -> Result<PackageId> {
         let Package {
             name,
             interfaces,
@@ -1802,12 +1979,9 @@ impl WitPackageDecoder<'_> {
         // function this isn't the case. This shouldn't in general be a problem
         // so union-up the packages here while asserting that nothing gets
         // replaced by accident which would indicate a bug.
-        let pkg = self
-            .resolve
-            .package_names
-            .get(&name)
-            .copied()
-            .unwrap_or_else(|| {
+        let pkg = match self.resolve.package_names.get(&name) {
+            Some(id) => *id,
+            None => {
                 let id = self.resolve.packages.alloc(Package {
                     name: name.clone(),
                     interfaces: Default::default(),
@@ -1815,20 +1989,36 @@ impl WitPackageDecoder<'_> {
                     types: Default::default(),
                     docs,
                 });
-                let prev = self.resolve.package_names.insert(name, id);
-                assert!(prev.is_none());
+                self.resolve.package_names.insert(name, id);
                 id
-            });
+            }
+        };
 
         for (name, id) in interfaces {
-            let prev = self.resolve.packages[pkg].interfaces.insert(name, id);
-            assert!(prev.is_none());
+            let prev = self.resolve.packages[pkg]
+                .interfaces
+                .insert(name.clone(), id);
+            if prev.is_some() {
+                bail!(
+                    "cannot represent this component in WIT: interface `{name}` is both imported \
+                     from and defined by package `{}`",
+                    self.resolve.packages[pkg].name
+                );
+            }
             self.resolve.interfaces[id].package = Some(pkg);
         }
 
         for (name, id) in worlds {
-            let prev = self.resolve.packages[pkg].worlds.insert(name, id);
-            assert!(prev.is_none());
+            // Interfaces and worlds share one namespace in a package.
+            if self.resolve.packages[pkg].interfaces.contains_key(&name) {
+                bail!(
+                    "cannot represent this component in WIT: world `{name}` has the same name as \
+                     an interface in package `{}`",
+                    self.resolve.packages[pkg].name
+                );
+            }
+            let prev = self.resolve.packages[pkg].worlds.insert(name.clone(), id);
+            ensure!(prev.is_none(), "world `{name}` is defined twice");
             let world = &mut self.resolve.worlds[id];
             world.package = Some(pkg);
             for (name, item) in world.imports.iter().chain(world.exports.iter()) {
@@ -1844,20 +2034,39 @@ impl WitPackageDecoder<'_> {
         }
 
         for (name, id) in types {
-            let prev = self.resolve.packages[pkg].types.insert(name, id);
-            assert!(prev.is_none());
+            let prev = self.resolve.packages[pkg].types.insert(name.clone(), id);
+            if prev.is_some() {
+                bail!(
+                    "cannot represent this component in WIT: type `{name}` is defined more than \
+                     once in package `{}`",
+                    self.resolve.packages[pkg].name
+                );
+            }
             self.resolve.types[id].owner = TypeOwner::Package(pkg);
         }
 
-        pkg
+        Ok(pkg)
     }
 
-    fn visit_package(&self, idx: usize, order: &mut IndexSet<usize>) {
+    fn visit_package(
+        &self,
+        idx: usize,
+        order: &mut IndexSet<usize>,
+        visiting: &mut HashSet<usize>,
+    ) -> Result<()> {
         if order.contains(&idx) {
-            return;
+            return Ok(());
         }
 
-        let (_name, pkg) = self.foreign_packages.get_index(idx).unwrap();
+        let (name, pkg) = self
+            .foreign_packages
+            .get_index(idx)
+            .context("unknown foreign package")?;
+        if !visiting.insert(idx) {
+            bail!(
+                "cannot represent this component in WIT: package `{name}` creates a dependency cycle"
+            );
+        }
         let interfaces = pkg.interfaces.values().copied().chain(
             pkg.worlds
                 .values()
@@ -1872,15 +2081,43 @@ impl WitPackageDecoder<'_> {
         );
         for iface in interfaces {
             for dep in self.resolve.interface_direct_deps(iface) {
-                let dep_idx = self.iface_to_package_index[&dep];
+                let Some(&dep_idx) = self.iface_to_package_index.get(&dep) else {
+                    bail!(
+                        "cannot represent this component in WIT: package `{name}` uses a type \
+                         from an interface it can't depend on"
+                    );
+                };
                 if dep_idx != idx {
-                    self.visit_package(dep_idx, order);
+                    self.visit_package(dep_idx, order, visiting)?;
                 }
             }
         }
 
-        assert!(order.insert(idx));
+        visiting.remove(&idx);
+        ensure!(order.insert(idx), "package `{name}` was visited twice");
+        Ok(())
     }
+}
+
+/// Consults `type_map` for `id` or anything in its chain of aliases to
+/// determine what it maps to. This may bottom out in `None` in the case that
+/// this type is just now being defined, but this should otherwise follow chains
+/// of aliases to determine what exactly this was a `use` of if it exists.
+fn find_alias(
+    types: &Types,
+    type_map: &HashMap<ComponentAnyTypeId, TypeId>,
+    id: ComponentAnyTypeId,
+) -> Option<TypeId> {
+    let mut prev = None;
+    let mut cur = id;
+    while prev.is_none() {
+        prev = type_map.get(&cur).copied();
+        cur = match types.as_ref().peel_alias(cur) {
+            Some(next) => next,
+            None => break,
+        };
+    }
+    prev
 }
 
 /// Helper type to register the structure of a wasm-defined type against a
@@ -2044,11 +2281,25 @@ impl Registrar<'_> {
                 }
             }
 
+            // A handle has to be for the same resource in both uses.
+            ComponentDefinedType::Own(r) | ComponentDefinedType::Borrow(r) => {
+                let wit = match &self.resolve.types[id].kind {
+                    TypeDefKind::Handle(Handle::Own(t) | Handle::Borrow(t)) => *t,
+                    TypeDefKind::Type(Type::Id(_)) => return Ok(()),
+                    _ => bail!("expected a handle"),
+                };
+                let wasm = find_alias(self.types, self.type_map, ComponentAnyTypeId::from(*r));
+                match wasm {
+                    Some(wasm) if wasm != wit => bail!(
+                        "cannot represent this component in WIT: uses of an interface disagree \
+                         on which resource a handle is for"
+                    ),
+                    _ => Ok(()),
+                }
+            }
+
             // These have no recursive structure so they can bail out.
-            ComponentDefinedType::Flags(_)
-            | ComponentDefinedType::Enum(_)
-            | ComponentDefinedType::Own(_)
-            | ComponentDefinedType::Borrow(_) => Ok(()),
+            ComponentDefinedType::Flags(_) | ComponentDefinedType::Enum(_) => Ok(()),
         }
     }
 
@@ -2056,7 +2307,12 @@ impl Registrar<'_> {
         let wasm = match wasm {
             ComponentValType::Type(wasm) => *wasm,
             ComponentValType::Primitive(_wasm) => {
-                assert!(!matches!(wit, Type::Id(_)));
+                if let Type::Id(_) = wit {
+                    bail!(
+                        "cannot represent this component in WIT: a type is primitive here but \
+                         not in another use of its interface"
+                    );
+                }
                 return Ok(());
             }
         };

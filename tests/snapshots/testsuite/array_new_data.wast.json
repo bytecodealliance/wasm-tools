@@ -367,6 +367,27 @@
           "value": "8721"
         }
       ]
+    },
+    {
+      "type": "module",
+      "line": 137,
+      "filename": "array_new_data.5.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_return",
+      "line": 152,
+      "action": {
+        "type": "invoke",
+        "field": "new",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "252579084"
+        }
+      ]
     }
   ]
 }

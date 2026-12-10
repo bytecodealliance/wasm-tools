@@ -719,14 +719,21 @@
       "text": "constant expression required"
     },
     {
+      "type": "assert_malformed",
+      "line": 330,
+      "filename": "array.12.wat",
+      "module_type": "text",
+      "text": "i32 constant out of range"
+    },
+    {
       "type": "module",
-      "line": 332,
-      "filename": "array.12.wasm",
+      "line": 340,
+      "filename": "array.13.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_trap",
-      "line": 342,
+      "line": 350,
       "action": {
         "type": "invoke",
         "field": "array.get-null",
@@ -736,7 +743,7 @@
     },
     {
       "type": "assert_trap",
-      "line": 343,
+      "line": 351,
       "action": {
         "type": "invoke",
         "field": "array.set-null",

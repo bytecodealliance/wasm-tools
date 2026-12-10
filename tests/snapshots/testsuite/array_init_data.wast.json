@@ -752,6 +752,27 @@
         "args": []
       },
       "text": "out of bounds memory access"
+    },
+    {
+      "type": "module",
+      "line": 216,
+      "filename": "array_init_data.4.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_return",
+      "line": 231,
+      "action": {
+        "type": "invoke",
+        "field": "init",
+        "args": []
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "117835012"
+        }
+      ]
     }
   ]
 }

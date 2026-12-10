@@ -612,239 +612,274 @@
     },
     {
       "type": "assert_invalid",
-      "line": 540,
+      "line": 539,
       "filename": "unreached-invalid.87.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 546,
+      "line": 554,
       "filename": "unreached-invalid.88.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 552,
+      "line": 560,
       "filename": "unreached-invalid.89.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 558,
+      "line": 566,
       "filename": "unreached-invalid.90.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 565,
+      "line": 572,
       "filename": "unreached-invalid.91.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 571,
+      "line": 579,
       "filename": "unreached-invalid.92.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 577,
+      "line": 585,
       "filename": "unreached-invalid.93.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 584,
+      "line": 591,
       "filename": "unreached-invalid.94.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 590,
+      "line": 598,
       "filename": "unreached-invalid.95.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 596,
+      "line": 604,
       "filename": "unreached-invalid.96.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 604,
+      "line": 610,
       "filename": "unreached-invalid.97.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 611,
+      "line": 618,
       "filename": "unreached-invalid.98.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 617,
+      "line": 625,
       "filename": "unreached-invalid.99.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 623,
+      "line": 631,
       "filename": "unreached-invalid.100.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 629,
+      "line": 637,
       "filename": "unreached-invalid.101.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 637,
+      "line": 643,
       "filename": "unreached-invalid.102.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 643,
+      "line": 651,
       "filename": "unreached-invalid.103.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 649,
+      "line": 657,
       "filename": "unreached-invalid.104.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 656,
+      "line": 663,
       "filename": "unreached-invalid.105.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 662,
+      "line": 670,
       "filename": "unreached-invalid.106.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 669,
+      "line": 676,
       "filename": "unreached-invalid.107.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 676,
+      "line": 683,
       "filename": "unreached-invalid.108.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 687,
+      "line": 690,
       "filename": "unreached-invalid.109.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 698,
+      "line": 701,
       "filename": "unreached-invalid.110.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 710,
+      "line": 712,
       "filename": "unreached-invalid.111.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 715,
+      "line": 723,
       "filename": "unreached-invalid.112.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 721,
+      "line": 734,
       "filename": "unreached-invalid.113.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 726,
+      "line": 749,
       "filename": "unreached-invalid.114.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 731,
+      "line": 762,
       "filename": "unreached-invalid.115.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 737,
+      "line": 776,
       "filename": "unreached-invalid.116.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 744,
+      "line": 781,
       "filename": "unreached-invalid.117.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 749,
+      "line": 787,
       "filename": "unreached-invalid.118.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 764,
+      "line": 792,
       "filename": "unreached-invalid.119.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     },
     {
       "type": "assert_invalid",
-      "line": 774,
+      "line": 797,
       "filename": "unreached-invalid.120.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 803,
+      "filename": "unreached-invalid.121.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 810,
+      "filename": "unreached-invalid.122.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 815,
+      "filename": "unreached-invalid.123.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 830,
+      "filename": "unreached-invalid.124.wasm",
+      "module_type": "binary",
+      "text": "type mismatch"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 840,
+      "filename": "unreached-invalid.125.wasm",
       "module_type": "binary",
       "text": "type mismatch"
     }

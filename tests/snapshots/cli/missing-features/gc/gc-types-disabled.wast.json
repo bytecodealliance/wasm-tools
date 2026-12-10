@@ -40,6 +40,34 @@
       "filename": "gc-types-disabled.5.wasm",
       "module_type": "binary",
       "text": "cannot define struct types"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 39,
+      "filename": "gc-types-disabled.6.wasm",
+      "module_type": "binary",
+      "text": "gc types are disallowed"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 45,
+      "filename": "gc-types-disabled.7.wasm",
+      "module_type": "binary",
+      "text": "gc types are disallowed"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 51,
+      "filename": "gc-types-disabled.8.wasm",
+      "module_type": "binary",
+      "text": "gc types are disallowed"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 57,
+      "filename": "gc-types-disabled.9.wasm",
+      "module_type": "binary",
+      "text": "gc types are disallowed"
     }
   ]
 }

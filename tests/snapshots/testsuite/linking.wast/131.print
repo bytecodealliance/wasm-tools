@@ -1,12 +1,11 @@
-(module $Nm
+(module $Mm
   (type (;0;) (func (param i32) (result i32)))
-  (import "Mm" "load" (func $loadM (;0;) (type 0) (param i32) (result i32)))
-  (memory (;0;) 1)
-  (export "Mm.load" (func $loadM))
-  (export "load" (func 1))
-  (func (;1;) (type 0) (param $a i32) (result i32)
+  (memory (;0;) 1 5)
+  (export "mem" (memory 0))
+  (export "load" (func 0))
+  (func (;0;) (type 0) (param $a i32) (result i32)
     local.get $a
     i32.load8_u
   )
-  (data (;0;) (i32.const 10) "\f0\f1\f2\f3\f4\f5")
+  (data (;0;) (i32.const 10) "\00\01\02\03\04\05\06\07\08\09")
 )

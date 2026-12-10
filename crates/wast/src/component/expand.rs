@@ -425,15 +425,13 @@ impl<'a> Expander<'a> {
         let mut i = 0;
         while i < ty.decls.len() {
             match &mut ty.decls[i] {
-                ModuleTypeDecl::Type(ty) => match &ty.def.kind {
-                    core::InnerTypeKind::Func(f) => {
+                ModuleTypeDecl::Type(ty) => {
+                    if let Some(f) = ty.def.implicit_func_type() {
+                        let key = f.key();
                         let id = gensym::fill(ty.span, &mut ty.id);
-                        func_type_to_idx.insert(f.key(), Index::Id(id));
+                        func_type_to_idx.entry(key).or_insert(Index::Id(id));
                     }
-                    core::InnerTypeKind::Struct(_) => {}
-                    core::InnerTypeKind::Array(_) => {}
-                    core::InnerTypeKind::Cont(_) => {}
-                },
+                }
                 ModuleTypeDecl::Rec(_) => {}
                 ModuleTypeDecl::Alias(_) => {}
                 ModuleTypeDecl::Import(imports) => {
@@ -498,6 +496,7 @@ impl<'a> Expander<'a> {
     fn expand_component_ty(&mut self, ty: &mut ComponentType<'a>) {
         Expander::default().expand_decls(&mut ty.decls, |e, decl| match decl {
             ComponentTypeDecl::CoreType(t) => e.expand_core_type(t),
+            ComponentTypeDecl::CoreRec(_) => {}
             ComponentTypeDecl::Type(t) => e.expand_type(t),
             ComponentTypeDecl::Alias(_) => {}
             ComponentTypeDecl::Export(t) => e.expand_item_sig(&mut t.item),
@@ -508,6 +507,7 @@ impl<'a> Expander<'a> {
     fn expand_instance_ty(&mut self, ty: &mut InstanceType<'a>) {
         Expander::default().expand_decls(&mut ty.decls, |e, decl| match decl {
             InstanceTypeDecl::CoreType(t) => e.expand_core_type(t),
+            InstanceTypeDecl::CoreRec(_) => {}
             InstanceTypeDecl::Type(t) => e.expand_type(t),
             InstanceTypeDecl::Alias(_) => {}
             InstanceTypeDecl::Export(t) => e.expand_item_sig(&mut t.item),

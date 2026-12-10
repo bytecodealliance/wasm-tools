@@ -76,6 +76,26 @@ pub(crate) struct ComponentState {
     /// resources, so this is used to bound the total amount of work done.
     outer_alias_type_size: u32,
 
+    /// A rough measure of budget spent on validating instantiations of
+    /// components and core modules for this component and its parents.
+    ///
+    /// This field is intended to be a coarse measure of work spent in
+    /// validation. Small binary constructs, such as instantiation, can often
+    /// require outsize work in a validator when considering things like
+    /// type-checking, type substitution, etc. As a result we ideally don't want
+    /// small components to be able to consume outsize amounts of resources in
+    /// niche situations. The field here specifically tracks the "type size" of
+    /// all instantiations that have been performed. The type size metric is a
+    /// rough proxy for the amount of work performed per-instantiation within
+    /// the validator, so having a fixed budget limits both time spent
+    /// validating and memory allocated.
+    ///
+    /// This metric is inherited from the parent when a sub-component is
+    /// validated, When the sub-component is finished the parent's cost is
+    /// updated here. Basically this represents an entire binary component, not
+    /// just a single sub-component within that.
+    pub(crate) instantiate_type_size: u32,
+
     /// A mapping of imported resources in this component.
     ///
     /// This mapping represents all "type variables" imported into the
@@ -354,7 +374,7 @@ impl CanonicalOptions {
 
     pub(crate) fn check_lift(
         &mut self,
-        types: &TypeList,
+        types: &mut TypeAlloc,
         state: &ComponentState,
         core_ty_id: CoreTypeId,
         offset: u64,
@@ -365,11 +385,10 @@ impl CanonicalOptions {
         ));
 
         if let Some(idx) = self.post_return {
-            let post_return_func_ty = types[state.core_function_at(idx, offset)?].unwrap_func();
+            let post_return_ty_id = state.core_function_at(idx, offset)?;
             let core_ty = types[core_ty_id].unwrap_func();
-            if post_return_func_ty.params() != core_ty.results()
-                || !post_return_func_ty.results().is_empty()
-            {
+            let expected = FuncType::new(core_ty.results().iter().copied(), []);
+            if post_return_ty_id != types.intern_func_type(expected, offset)? {
                 bail!(
                     offset,
                     "canonical option `post-return` uses a core function with an incorrect signature"
@@ -391,8 +410,9 @@ impl CanonicalOptions {
             Concurrency::Async {
                 callback: Some(idx),
             } => {
-                let func_ty = types[state.core_function_at(idx, offset)?].unwrap_func();
-                if func_ty.params() != [ValType::I32; 3] || func_ty.results() != [ValType::I32] {
+                let ty_id = state.core_function_at(idx, offset)?;
+                let expected = FuncType::new([ValType::I32; 3], [ValType::I32]);
+                if ty_id != types.intern_func_type(expected, offset)? {
                     return Err(Error::new(
                         "canonical option `callback` uses a core function with an incorrect signature",
                         offset,
@@ -485,6 +505,7 @@ impl ComponentState {
             has_start: Default::default(),
             type_info: TypeInfo::new(),
             outer_alias_type_size: 0,
+            instantiate_type_size: 0,
             imported_resources: Default::default(),
             defined_resources: Default::default(),
             exported_types: Default::default(),
@@ -548,6 +569,7 @@ impl ComponentState {
             info: TypeInfo::core(module.type_size),
             imports,
             exports: module.exports.clone(),
+            types: module.types.clone(),
         };
 
         let mod_id = types.push_ty(mod_ty);
@@ -637,8 +659,7 @@ impl ComponentState {
                 // function and has the correct signature.
                 if let Some(dtor) = dtor {
                     let ty = component.core_function_at(dtor, offset)?;
-                    let ty = types[ty].composite_type.unwrap_func();
-                    if ty.params() != [rep] || ty.results() != [] {
+                    if ty != types.intern_func_type(FuncType::new([rep], []), offset)? {
                         bail!(
                             offset,
                             "core function {dtor} has wrong signature for a destructor"
@@ -932,7 +953,16 @@ impl ComponentState {
             ComponentAnyTypeId::Defined(id) => Self::all_valtypes_named_in_defined(types, id, set),
             ComponentAnyTypeId::Func(id) => Self::all_valtypes_named_in_func(types, id, set),
             ComponentAnyTypeId::Instance(id) => {
-                Self::all_valtypes_named_in_instance(types, id, set)
+                // Types exported from an instance type are named within that
+                // instance type, so they're temporarily added to `set` while
+                // the instance type is validated. Afterwards they're removed
+                // as they're not named in the enclosing component.
+                let mut added = Vec::new();
+                let ret = Self::all_valtypes_named_in_instance(types, id, set, &mut added);
+                for id in added {
+                    set.remove(&id);
+                }
+                ret
             }
         }
     }
@@ -941,16 +971,14 @@ impl ComponentState {
         types: &TypeAlloc,
         id: ComponentInstanceTypeId,
         set: &mut Set<ComponentAnyTypeId>,
+        added: &mut Vec<ComponentAnyTypeId>,
     ) -> bool {
-        // Instances must recursively have all referenced types named.
-        //
-        // Types exported from an instance type are named within that instance
-        // type, so they're temporarily added to `set` while the instance type
-        // is validated. Afterwards they're removed as they're not named in the
-        // enclosing component.
-        let mut added = Vec::new();
+        // Instances must recursively have all referenced types named. Types
+        // exported from this instance, or from instances nested within it,
+        // are named for the rest of it, so they're added to `set` and
+        // recorded in `added`.
         let ty = &types[id];
-        let ret = ty.exports.values().all(|ty| match ty.ty {
+        ty.exports.values().all(|ty| match ty.ty {
             ComponentEntityType::Module(_) => true,
             ComponentEntityType::Func(id) => Self::all_valtypes_named_in_func(types, id, set),
             ComponentEntityType::Type { created: id, .. } => {
@@ -964,15 +992,11 @@ impl ComponentState {
                 Self::all_valtypes_named_in_defined(types, id, set)
             }
             ComponentEntityType::Instance(id) => {
-                Self::all_valtypes_named_in_instance(types, id, set)
+                Self::all_valtypes_named_in_instance(types, id, set, added)
             }
             ComponentEntityType::Component(_)
             | ComponentEntityType::Value(ComponentValType::Primitive(_)) => return true,
-        });
-        for id in added {
-            set.remove(&id);
-        }
-        ret
+        })
     }
 
     fn all_valtypes_named_in_defined(
@@ -1075,6 +1099,7 @@ impl ComponentState {
         let mut new_ty = ComponentInstanceType {
             // Copied from the input verbatim
             info: ty.info,
+            core_types: ty.core_types.clone(),
 
             // Copied over as temporary storage for now, and this is filled out
             // and expanded below.
@@ -1222,15 +1247,17 @@ impl ComponentState {
             CanonicalFunction::ResourceRep { resource } => {
                 self.resource_rep(resource, types, offset)
             }
-            CanonicalFunction::ThreadSpawnRef { func_ty_index } => {
-                self.thread_spawn_ref(func_ty_index, types, offset)
-            }
+            CanonicalFunction::ThreadSpawnRef {
+                shared,
+                func_ty_index,
+            } => self.thread_spawn_ref(shared, func_ty_index, types, offset),
             CanonicalFunction::ThreadSpawnIndirect {
+                shared,
                 func_ty_index,
                 table_index,
-            } => self.thread_spawn_indirect(func_ty_index, table_index, types, offset),
-            CanonicalFunction::ThreadAvailableParallelism => {
-                self.thread_available_parallelism(types, offset)
+            } => self.thread_spawn_indirect(shared, func_ty_index, table_index, types, offset),
+            CanonicalFunction::ThreadAvailableParallelism { shared } => {
+                self.thread_available_parallelism(shared, types, offset)
             }
             CanonicalFunction::BackpressureInc => self.backpressure_inc(types, offset),
             CanonicalFunction::BackpressureDec => self.backpressure_dec(types, offset),
@@ -1331,15 +1358,15 @@ impl ComponentState {
         types: &mut TypeAlloc,
         offset: u64,
     ) -> Result<()> {
-        let ty = self.function_type_at(type_index, types, offset)?;
         let core_ty_id = self.core_function_at(core_func_index, offset)?;
 
         // Lifting a function is for an export, so match the expected canonical ABI
         // export signature
         let mut options = self.check_options(types, options, offset)?;
         options.check_lift(types, self, core_ty_id, offset)?;
+        let ty = self.function_type_at(type_index, types, offset)?;
         options.check_asyncness(ty, offset)?;
-        let func_ty = ty.lower(types, &options, Abi::Lift, offset)?;
+        let func_ty = ty.lower(types, self, &options, Abi::Lift, offset)?;
         let lowered_core_ty_id = func_ty.intern(types, offset)?;
 
         if core_ty_id == lowered_core_ty_id {
@@ -1389,15 +1416,16 @@ impl ComponentState {
         types: &mut TypeAlloc,
         offset: u64,
     ) -> Result<()> {
-        let ty = &types[self.function_at(func_index, offset)?];
+        let ty_id = self.function_at(func_index, offset)?;
 
         // Lowering a function is for an import, so use a function type that matches
         // the expected canonical ABI import signature.
         let options = self.check_options(types, options, offset)?;
         options.check_lower(offset)?;
+        let ty = &types[ty_id];
         options.check_asyncness(ty, offset)?;
 
-        let func_ty = ty.lower(types, &options, Abi::Lower, offset)?;
+        let func_ty = ty.lower(types, self, &options, Abi::Lower, offset)?;
         let ty_id = func_ty.intern(types, offset)?;
 
         self.core_funcs.push(ty_id);
@@ -1496,7 +1524,7 @@ impl ComponentState {
         options.check_lower(offset)?;
         options.require_sync(offset, "task.return")?;
 
-        let func_ty = func_ty.lower(types, &options, Abi::Lower, offset)?;
+        let func_ty = func_ty.lower(types, self, &options, Abi::Lower, offset)?;
         let ty_id = func_ty.intern(types, offset)?;
 
         self.core_funcs.push(ty_id);
@@ -1669,7 +1697,7 @@ impl ComponentState {
         )?;
 
         let ty = self.defined_type_at(ty, offset)?;
-        let ComponentDefinedType::Stream { ty: elem_ty, .. } = &types[ty] else {
+        let ComponentDefinedType::Stream { ty: elem_ty, .. } = types[ty] else {
             bail!(offset, "`stream.read` requires a stream type")
         };
 
@@ -1710,7 +1738,7 @@ impl ComponentState {
         )?;
 
         let ty = self.defined_type_at(ty, offset)?;
-        let ComponentDefinedType::Stream { ty: elem_ty, .. } = &types[ty] else {
+        let ComponentDefinedType::Stream { ty: elem_ty, .. } = types[ty] else {
             bail!(offset, "`stream.write` requires a stream type")
         };
 
@@ -1883,7 +1911,7 @@ impl ComponentState {
         )?;
 
         let ty = self.defined_type_at(ty, offset)?;
-        let ComponentDefinedType::Future { ty: elem_ty, .. } = &types[ty] else {
+        let ComponentDefinedType::Future { ty: elem_ty, .. } = types[ty] else {
             bail!(offset, "`future.read` requires a future type")
         };
 
@@ -1924,7 +1952,7 @@ impl ComponentState {
         )?;
 
         let ty = self.defined_type_at(ty, offset)?;
-        let ComponentDefinedType::Future { ty: elem_ty, .. } = &types[ty] else {
+        let ComponentDefinedType::Future { ty: elem_ty, .. } = types[ty] else {
             bail!(offset, "`future.write` requires a future type")
         };
 
@@ -2226,22 +2254,18 @@ impl ComponentState {
         };
         let sub_ty = &types[core_type_id];
         let closure_ty = match &sub_ty.composite_type.inner {
-            CompositeInnerType::Func(func_ty) => {
-                let closure_ty = match func_ty.params() {
-                    [ValType::I32] => ValType::I32,
-                    [ValType::I64] if self.features.cm64() => ValType::I64,
-                    _ => bail!(
-                        offset,
-                        "start function must take a single `i32` argument (currently)"
-                    ),
-                };
-                if func_ty.results() != [] {
-                    bail!(offset, "start function must not return any values");
-                }
-                closure_ty
-            }
-            _ => bail!(offset, "start type must be a function"),
+            CompositeInnerType::Func(func_ty) => match func_ty.params() {
+                [ValType::I32] => ValType::I32,
+                [ValType::I64] if self.features.cm64() => ValType::I64,
+                // fall through to the below type-check to generate an error.
+                _ => ValType::I32,
+            },
+            // fall through to the below type-check to generate an error.
+            _ => ValType::I32,
         };
+        if core_type_id != types.intern_func_type(FuncType::new([closure_ty], []), offset)? {
+            bail!(offset, "start function has an incorrect type");
+        }
 
         let table = self.table_at(table_index, offset)?;
 
@@ -2356,14 +2380,16 @@ impl ComponentState {
 
     fn check_local_resource(&self, idx: u32, types: &TypeList, offset: u64) -> Result<ValType> {
         let resource = self.resource_at(idx, types, offset)?;
-        match self
-            .defined_resources
-            .get(&resource.resource())
-            .and_then(|rep| *rep)
-        {
+        match self.local_resource_rep(resource.resource()) {
             Some(ty) => Ok(ty),
             None => bail!(offset, "type {idx} is not a local resource"),
         }
+    }
+
+    /// Returns the representation type of `resource` if it's defined locally
+    /// within this component, or `None` otherwise.
+    pub(crate) fn local_resource_rep(&self, resource: ResourceId) -> Option<ValType> {
+        self.defined_resources.get(&resource).and_then(|rep| *rep)
     }
 
     fn resource_at<'a>(
@@ -2380,6 +2406,7 @@ impl ComponentState {
 
     fn thread_spawn_ref(
         &mut self,
+        shared: bool,
         func_ty_index: u32,
         types: &mut TypeAlloc,
         offset: u64,
@@ -2397,7 +2424,7 @@ impl ComponentState {
         })?;
         let start_func_ref = RefType::concrete(true, packed_index);
         let func_ty = FuncType::new([ValType::Ref(start_func_ref), ValType::I32], [ValType::I32]);
-        let core_ty = SubType::func(func_ty, true);
+        let core_ty = SubType::func(func_ty, shared);
         let id = types.intern_sub_type(core_ty, offset)?;
         self.core_funcs.push(id);
 
@@ -2406,6 +2433,7 @@ impl ComponentState {
 
     fn thread_spawn_indirect(
         &mut self,
+        shared: bool,
         func_ty_index: u32,
         table_index: u32,
         types: &mut TypeAlloc,
@@ -2445,7 +2473,7 @@ impl ComponentState {
 
         // Insert the core function.
         let func_ty = FuncType::new([ValType::I32, ValType::I32], [ValType::I32]);
-        let core_ty = SubType::func(func_ty, true);
+        let core_ty = SubType::func(func_ty, shared);
         let id = types.intern_sub_type(core_ty, offset)?;
         self.core_funcs.push(id);
 
@@ -2489,7 +2517,12 @@ impl ComponentState {
         Ok(core_type_id)
     }
 
-    fn thread_available_parallelism(&mut self, types: &mut TypeAlloc, offset: u64) -> Result<()> {
+    fn thread_available_parallelism(
+        &mut self,
+        shared: bool,
+        types: &mut TypeAlloc,
+        offset: u64,
+    ) -> Result<()> {
         require_feature::shared_everything_threads(
             self.features,
             "`thread.available_parallelism` requires the shared-everything-threads proposal",
@@ -2497,7 +2530,7 @@ impl ComponentState {
         )?;
 
         let func_ty = FuncType::new([], [ValType::I32]);
-        let core_ty = SubType::func(func_ty, true);
+        let core_ty = SubType::func(func_ty, shared);
         let id = types.intern_sub_type(core_ty, offset)?;
         self.core_funcs.push(id);
 
@@ -2650,7 +2683,7 @@ impl ComponentState {
 
     fn check_options(
         &self,
-        types: &TypeList,
+        types: &mut TypeAlloc,
         options: &[CanonicalOption],
         offset: u64,
     ) -> Result<CanonicalOptions> {
@@ -2851,10 +2884,8 @@ impl ComponentState {
                 }
             };
             let ty_id = self.core_function_at(realloc_idx, offset)?;
-            let func_ty = types[ty_id].unwrap_func();
-            if func_ty.params() != [addr_type, addr_type, addr_type, addr_type]
-                || func_ty.results() != [addr_type]
-            {
+            let expected = FuncType::new([addr_type; 4], [addr_type]);
+            if ty_id != types.intern_func_type(expected, offset)? {
                 return Err(Error::new(
                     "canonical option `realloc` uses a core function with an incorrect signature",
                     offset,
@@ -3039,6 +3070,7 @@ impl ComponentState {
             info: TypeInfo::core(state.type_size),
             imports,
             exports: state.exports,
+            types: state.types,
         })
     }
 
@@ -3133,6 +3165,7 @@ impl ComponentState {
                 .collect(),
 
             exports: mem::take(&mut state.exports),
+            core_types: mem::take(&mut state.core_types).into(),
         })
     }
 
@@ -3200,7 +3233,7 @@ impl ComponentState {
     }
 
     fn instantiate_core_module(
-        &self,
+        &mut self,
         module_index: u32,
         module_args: Vec<crate::InstantiationArg>,
         types: &mut TypeAlloc,
@@ -3223,6 +3256,18 @@ impl ComponentState {
         }
 
         let module_type_id = self.module_at(module_index, offset)?;
+
+        // Type-checking the arguments below is proportional to the number of
+        // imports of the module, and creating the instance's type below walks
+        // its exports. The size of the module's type covers both, so it's
+        // charged to this component to bound the total amount of work done
+        // across all instantiations.
+        self.instantiate_type_size = combine_type_sizes(
+            self.instantiate_type_size,
+            types[module_type_id].info.size(),
+            offset,
+        )?;
+
         let mut args = IndexMap::default();
 
         // Populate the arguments
@@ -3284,6 +3329,19 @@ impl ComponentState {
         offset: u64,
     ) -> Result<ComponentInstanceTypeId> {
         let component_type_id = self.component_at(component_index, offset)?;
+
+        // Type-checking the arguments below is proportional to the size of
+        // the imports of the component, and creating the type of the instance
+        // below copies and remaps the exports of the component. The size of
+        // the component's type covers both, so it's charged to this component
+        // to bound the total amount of work done and memory used across all
+        // instantiations.
+        self.instantiate_type_size = combine_type_sizes(
+            self.instantiate_type_size,
+            types[component_type_id].info.size(),
+            offset,
+        )?;
+
         let mut args = IndexMap::default();
 
         // Populate the arguments
@@ -3524,6 +3582,7 @@ impl ComponentState {
             info,
             defined_resources: Default::default(),
             exports,
+            core_types: Default::default(),
         }))
     }
 
@@ -3625,6 +3684,9 @@ impl ComponentState {
             // time, though, so this still remains empty and
             // `self.defined_resources` remains unperturbed.
             defined_resources: Default::default(),
+
+            // A bag-of-exports instance declares no core types of its own.
+            core_types: Default::default(),
         }))
     }
 
@@ -3923,40 +3985,36 @@ impl ComponentState {
         // in then it would prevent that.
         //
         // This check is done by calculating the `pos` within `components` that
-        // our target `component` above was selected at. Once this is acquired
-        // the component to the "right" is checked, and if that's a component
-        // then it's considered as crossing a component boundary meaning the
-        // free variables check runs.
-        //
-        // The reason this works is that in the list of `ComponentState` types
-        // it's guaranteed that any `is_type` components are contiguous at the
-        // end of the array. This means that if state one level deeper than the
-        // target of this alias is a `!is_type` component, then the target must
-        // be a component as well. If the one-level deeper state `is_type` then
-        // the target is either a type or a component, both of which are valid
-        // (as aliases can reach the enclosing component and have as many free
-        // variables as they want).
+        // our target `component` above was selected at. All states after that
+        // position are those that the alias is crossing through, and if any of
+        // them is a component or component type then the free variables check
+        // runs.
         //
         // Note that the free variables check is proportional to the size of
-        // `ty`, so the size of `ty` is charged to the component that the
+        // `ty`, so the size of `ty` is charged to the outermost state that the
         // alias crosses into to bound the total amount of work done.
         let pos_after_component = components.len() - (count as usize);
-        if let Some(component) = components.get_mut(pos_after_component) {
-            if component.kind == ComponentKind::Component {
-                component.outer_alias_type_size = combine_type_sizes(
-                    component.outer_alias_type_size,
-                    ty.info(types).size(),
+        let crosses_component_boundary = components[pos_after_component..].iter().any(|c| {
+            matches!(
+                c.kind,
+                ComponentKind::Component | ComponentKind::ComponentType
+            )
+        });
+        if crosses_component_boundary {
+            let component = &mut components[pos_after_component];
+            component.outer_alias_type_size = combine_type_sizes(
+                component.outer_alias_type_size,
+                ty.info(types).size(),
+                offset,
+            )?;
+            let mut free = IndexSet::default();
+            types.free_variables_any_type_id(ty, &mut free);
+            if !free.is_empty() {
+                bail!(
                     offset,
-                )?;
-                let mut free = IndexSet::default();
-                types.free_variables_any_type_id(ty, &mut free);
-                if !free.is_empty() {
-                    bail!(
-                        offset,
-                        "cannot alias outer type which transitively refers \
-                         to resources not defined in the current component"
-                    );
-                }
+                    "cannot alias outer type which transitively refers \
+                     to resources not defined in the current component"
+                );
             }
         }
 
@@ -4039,6 +4097,11 @@ impl ComponentState {
                     }
                 }
                 let value = self.create_component_val_type(value, offset)?;
+                // Bindings may drop the values of duplicate keys, so values
+                // can't contain handles that would need disposing.
+                if value.abi(types).contains_handle() {
+                    bail!(offset, "map value type cannot contain a handle")
+                }
                 let mut info = TypeInfo::new();
                 info.combine(key.info(types), offset)?;
                 info.combine(value.info(types), offset)?;
@@ -4556,6 +4619,7 @@ impl ComponentState {
             info: self.type_info,
             imports: self.imports.clone(),
             exports: self.exports.clone(),
+            core_types: self.core_types.as_slice().into(),
 
             // This is filled in as a subset of `self.defined_resources`
             // depending on what's actually used by the exports. See the

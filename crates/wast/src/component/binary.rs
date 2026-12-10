@@ -356,16 +356,19 @@ impl<'a> Encoder<'a> {
                 }
                 CoreFuncKind::ThreadSpawnRef(info) => {
                     self.core_func_names.push(name);
-                    self.funcs.thread_spawn_ref(info.ty.idx.into());
+                    self.funcs.thread_spawn_ref(info.shared, info.ty.idx.into());
                 }
                 CoreFuncKind::ThreadSpawnIndirect(info) => {
                     self.core_func_names.push(name);
-                    self.funcs
-                        .thread_spawn_indirect(info.ty.idx.into(), info.table.idx.into());
+                    self.funcs.thread_spawn_indirect(
+                        info.shared,
+                        info.ty.idx.into(),
+                        info.table.idx.into(),
+                    );
                 }
-                CoreFuncKind::ThreadAvailableParallelism(_info) => {
+                CoreFuncKind::ThreadAvailableParallelism(info) => {
                     self.core_func_names.push(name);
-                    self.funcs.thread_available_parallelism();
+                    self.funcs.thread_available_parallelism(info.shared);
                 }
                 CoreFuncKind::BackpressureInc => {
                     self.core_func_names.push(name);
@@ -865,6 +868,12 @@ impl From<&ComponentType<'_>> for wasm_encoder::ComponentType {
                 ComponentTypeDecl::CoreType(t) => {
                     encode_core_type(encoded.core_type(), &t.def);
                 }
+                ComponentTypeDecl::CoreRec(r) => {
+                    encoded
+                        .core_type()
+                        .core()
+                        .rec(r.types.iter().map(|t| t.to_subtype()));
+                }
                 ComponentTypeDecl::Type(t) => {
                     encode_type(encoded.ty(), &t.def);
                 }
@@ -892,6 +901,12 @@ impl From<&InstanceType<'_>> for wasm_encoder::InstanceType {
             match decl {
                 InstanceTypeDecl::CoreType(t) => {
                     encode_core_type(encoded.core_type(), &t.def);
+                }
+                InstanceTypeDecl::CoreRec(r) => {
+                    encoded
+                        .core_type()
+                        .core()
+                        .rec(r.types.iter().map(|t| t.to_subtype()));
                 }
                 InstanceTypeDecl::Type(t) => {
                     encode_type(encoded.ty(), &t.def);

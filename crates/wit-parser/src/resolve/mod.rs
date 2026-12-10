@@ -327,7 +327,13 @@ impl Resolve {
             let (pkg, source_map_index) = pkg_details_map.remove(&name).unwrap();
             let span_offset = source_map_offsets[source_map_index];
             let is_main = pkg.name == main_name;
-            let id = self.push(pkg, span_offset)?;
+            let id = self.push(pkg, span_offset).map_err(|mut e| {
+                // Also list the packages that haven't been pushed yet.
+                if let ResolveErrorKind::PackageNotFound { known, .. } = e.kind_mut() {
+                    known.extend(pkg_details_map.keys().cloned());
+                }
+                e
+            })?;
             if is_main {
                 assert!(main_pkg_id.is_none());
                 main_pkg_id = Some(id);
@@ -1047,11 +1053,12 @@ impl Resolve {
         // First make sure that all of this item's dependencies are either
         // exported or the entire chain of imports rooted at that dependency are
         // all imported.
+        let mut visited = HashSet::new();
         for dep in self.world_item_direct_deps(item) {
             if into.exports.contains_key(&WorldKey::Interface(dep)) {
                 continue;
             }
-            self.ensure_not_exported(into, dep)
+            self.ensure_not_exported(into, dep, &mut visited)
                 .with_context(|| format!("failed validating export of `{name}`"))?;
         }
 
@@ -1072,10 +1079,18 @@ impl Resolve {
         Ok(())
     }
 
-    fn ensure_not_exported(&self, world: &World, id: InterfaceId) -> anyhow::Result<()> {
+    fn ensure_not_exported(
+        &self,
+        world: &World,
+        id: InterfaceId,
+        visited: &mut HashSet<InterfaceId>,
+    ) -> anyhow::Result<()> {
+        if !visited.insert(id) {
+            return Ok(());
+        }
         let key = WorldKey::Interface(id);
-        let name = self.name_world_key(&key);
         if world.exports.contains_key(&key) {
+            let name = self.name_world_key(&key);
             bail!(
                 "world exports `{name}` but it's also transitively used by an \
                      import \
@@ -1083,8 +1098,11 @@ impl Resolve {
             )
         }
         for dep in self.interface_direct_deps(id) {
-            self.ensure_not_exported(world, dep)
-                .with_context(|| format!("failed validating transitive import dep `{name}`"))?;
+            self.ensure_not_exported(world, dep, visited)
+                .with_context(|| {
+                    let name = self.name_world_key(&key);
+                    format!("failed validating transitive import dep `{name}`")
+                })?;
         }
         Ok(())
     }
@@ -3566,6 +3584,7 @@ impl Remap {
         // order should be sufficient. Also note though that the interface
         // owner of a type isn't updated here due to interfaces not being known
         // yet.
+        let first_new_type = resolve.types.len();
         for (id, mut ty) in unresolved.types.into_iter().skip(foreign_types) {
             let span = ty.span;
             if !resolve.include_stability(&ty.stability, &pkgid, span)? {
@@ -3603,6 +3622,8 @@ impl Remap {
             };
             self.types.push(Some(new_id));
         }
+
+        check_type_depth(resolve, first_new_type)?;
 
         // Next transfer all interfaces into `Resolve`, updating type ids
         // referenced along the way.
@@ -4618,6 +4639,43 @@ impl Remap {
             TypeDefKind::Unknown => unreachable!(),
         }
     }
+}
+
+/// Errors if a type at index `first_new` or later in `resolve.types` is
+/// nested `MAX_TYPE_DEPTH` or more types deep, counting aliases.
+///
+/// Types are topologically sorted, so each type's depth follows from the
+/// depths of the earlier types it refers to in one pass, without recursion.
+fn check_type_depth(resolve: &Resolve, first_new: usize) -> ResolveResult<()> {
+    struct Deepest<'a> {
+        depths: &'a [usize],
+        deepest: usize,
+    }
+    impl TypeIdVisitor for Deepest<'_> {
+        fn before_visit_type_id(&mut self, id: TypeId) -> bool {
+            self.deepest = self.deepest.max(self.depths[id.index()]);
+            // Only look at the types referred to directly.
+            false
+        }
+    }
+    let mut depths = Vec::with_capacity(resolve.types.len());
+    for (id, ty) in resolve.types.iter() {
+        let mut deepest = Deepest {
+            depths: &depths,
+            deepest: 0,
+        };
+        deepest.visit_type_def(resolve, ty);
+        let depth = deepest.deepest + 1;
+        if id.index() >= first_new && depth >= crate::ast::MAX_TYPE_DEPTH {
+            let msg = match &ty.name {
+                Some(name) => format!("type `{name}` is nested too deep"),
+                None => "type nesting too deep".to_string(),
+            };
+            return Err(ResolveError::new_semantic(ty.span, msg));
+        }
+        depths.push(depth);
+    }
+    Ok(())
 }
 
 struct MergeMap<'a> {

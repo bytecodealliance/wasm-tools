@@ -1,6 +1,6 @@
 [package]
 name = "wasm-tools"
-version = "1.262.0"
+version = "1.264.0"
 authors = ["The Wasmtime Project Developers"]
 edition.workspace = true
 description = "CLI tools for interoperating with WebAssembly files"
@@ -86,7 +86,7 @@ unnecessary_cast = 'warn'
 [workspace.package]
 edition = '2024'
 license = "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
-version = "0.262.0"
+version = "0.264.0"
 # Current thinking for wasm-tools is that the minimum supported Rust version
 # (MSRV), or this number here, is no larger than the current stable release of
 # Rust minus 10. This is more conservative than Wasmtime's policy which is
@@ -136,35 +136,35 @@ spdx = "0.13.4"
 termcolor = "1.2.0"
 toml = "1.1.5"
 url = "2.0.0"
-wasmtime = { version = "49.0.1", default-features = false, features = ['cranelift', 'component-model', 'runtime', 'gc-drc', 'anyhow'] }
+wasmtime = { version = "51.0.0", default-features = false, features = ['cranelift', 'component-model', 'runtime', 'gc-drc', 'anyhow'] }
 thiserror = { version = "2.0.12", default-features = false }
 tempfile = "3.2.0"
-wit-bindgen = { version = "0.62.0", default-features = false }
+wit-bindgen = { version = "0.63.0", default-features = false }
 
-wasm-compose = { version = "0.262.0", path = "crates/wasm-compose", default-features = false }
-wasm-encoder = { version = "0.262.0", path = "crates/wasm-encoder", default-features = false }
-wasm-metadata = { version = "0.262.0", path = "crates/wasm-metadata", default-features = false }
-wasm-mutate = { version = "0.262.0", path = "crates/wasm-mutate" }
-wasm-shrink = { version = "0.262.0", path = "crates/wasm-shrink" }
-wasm-smith = { version = "0.262.0", path = "crates/wasm-smith" }
-wasmparser = { version = "0.262.0", path = "crates/wasmparser", default-features = false, features = ['simd'] }
-wasmprinter = { version = "0.262.0", path = "crates/wasmprinter", default-features = false }
-wast = { version = "262.0.0", path = "crates/wast", default-features = false }
-wat = { version = "1.262.0", path = "crates/wat", default-features = false }
-wit-component = { version = "0.262.0", path = "crates/wit-component" }
-wit-parser = { version = "0.262.0", path = "crates/wit-parser" }
-wit-smith = { version = "0.262.0", path = "crates/wit-smith" }
-json-from-wast = { version = "0.262.0", path = "crates/json-from-wast" }
-wit-dylib = { version = "0.262.0", path = "crates/wit-dylib" }
+wasm-compose = { version = "0.264.0", path = "crates/wasm-compose", default-features = false }
+wasm-encoder = { version = "0.264.0", path = "crates/wasm-encoder", default-features = false }
+wasm-metadata = { version = "0.264.0", path = "crates/wasm-metadata", default-features = false }
+wasm-mutate = { version = "0.264.0", path = "crates/wasm-mutate" }
+wasm-shrink = { version = "0.264.0", path = "crates/wasm-shrink" }
+wasm-smith = { version = "0.264.0", path = "crates/wasm-smith" }
+wasmparser = { version = "0.264.0", path = "crates/wasmparser", default-features = false, features = ['simd'] }
+wasmprinter = { version = "0.264.0", path = "crates/wasmprinter", default-features = false }
+wast = { version = "264.0.0", path = "crates/wast", default-features = false }
+wat = { version = "1.264.0", path = "crates/wat", default-features = false }
+wit-component = { version = "0.264.0", path = "crates/wit-component" }
+wit-parser = { version = "0.264.0", path = "crates/wit-parser" }
+wit-smith = { version = "0.264.0", path = "crates/wit-smith" }
+json-from-wast = { version = "0.264.0", path = "crates/json-from-wast" }
+wit-dylib = { version = "0.264.0", path = "crates/wit-dylib" }
 
 [dependencies]
 anyhow = { workspace = true }
 clap = { workspace = true, features = ['wrap_help'] }
 clap_complete = { workspace = true, optional = true }
-comfy-table = { workspace = true }
+comfy-table = { workspace = true, optional = true }
 env_logger = { workspace = true }
 log = { workspace = true }
-tempfile = { workspace = true }
+tempfile = { workspace = true, optional = true }
 termcolor = { workspace = true }
 wasmparser = { workspace = true, features = ['std', 'component-model', 'simd'] }
 wat = { workspace = true, features = ['dwarf', 'component-model'] }
@@ -183,9 +183,6 @@ serde_derive = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 wasm-smith = { workspace = true, features = ["_internal_cli", "wasmparser"], optional = true }
 
-# Dependencies of `shrink`
-wasm-shrink = { workspace = true, features = ["clap"], optional = true }
-
 # Dependencies of `mutate`
 wasm-mutate = { workspace = true, features = ["clap"], optional = true }
 
@@ -197,7 +194,7 @@ wasm-encoder = { workspace = true, features = ["std"], optional = true }
 wasm-compose = { workspace = true, optional = true, features = ['default'] }
 
 # Dependencies of `demangle`
-cpp_demangle = { version = "0.5.1", optional = true }
+cpp_demangle = { version = "0.6.0", optional = true }
 rustc-demangle = { version = "0.1.21", optional = true }
 
 # Dependencies of `component`
@@ -207,7 +204,7 @@ wit-parser = { workspace = true, optional = true, features = ['decoding', 'wat',
 
 # Dependencies of `metadata`
 wasm-metadata = { workspace = true, features = ["clap", "default"], optional = true }
-bytesize = { workspace = true }
+bytesize = { workspace = true, optional = true }
 
 # Dependencies of `wit-smith`
 wit-smith = { workspace = true, features = ["clap"], optional = true }
@@ -227,6 +224,8 @@ wit-dylib = { workspace = true, optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 is_executable = { version = "1.0.1", optional = true }
+# The shrink subcommand is omitted on wasm, so keep its crate off that target.
+wasm-shrink = { workspace = true, features = ["clap"], optional = true }
 
 [dev-dependencies]
 indexmap = { workspace = true }
@@ -275,10 +274,10 @@ validate = [
   'wasmparser/validate',
   'wasmparser/features',
 ]
-print = []
+print = ['dep:bitflags', 'wasmparser/features']
 parse = []
 smith = ['wasm-smith', 'arbitrary', 'dep:serde', 'dep:serde_derive', 'dep:serde_json']
-shrink = ['wasm-shrink', 'is_executable']
+shrink = ['wasm-shrink', 'is_executable', 'dep:tempfile']
 mutate = ['wasm-mutate']
 dump = []
 objdump = []
@@ -292,7 +291,7 @@ component = [
   'wasm-encoder',
   'dep:serde_json',
 ]
-metadata = ['wasm-metadata', 'dep:serde_json']
+metadata = ['wasm-metadata', 'dep:serde_json', 'dep:bytesize', 'dep:comfy-table']
 wit-smith = ['dep:wit-smith', 'arbitrary']
 addr2line = ['dep:addr2line', 'dep:gimli']
 completion = ['dep:clap_complete']
@@ -302,6 +301,7 @@ wast = [
   'wast/component-model',
   'wasm-encoder/wasmparser',
   'dep:pretty_assertions',
+  'dep:tempfile',
   'validate',
   # These subcommands are executed from `wasm-tools wast` so make sure they're
   # built-in if this is enabled.

@@ -111,15 +111,13 @@ mod dedupe;
 pub(crate) use dedupe::ModuleImportMap;
 use wasm_metadata::AddMetadataField;
 
-fn to_val_type(ty: &WasmType) -> ValType {
+fn to_wasm_type(ty: &wasmparser::ValType) -> WasmType {
     match ty {
-        WasmType::I32 => ValType::I32,
-        WasmType::I64 => ValType::I64,
-        WasmType::F32 => ValType::F32,
-        WasmType::F64 => ValType::F64,
-        WasmType::Pointer => ValType::I32,
-        WasmType::PointerOrI64 => ValType::I64,
-        WasmType::Length => ValType::I32,
+        wasmparser::ValType::I32 => WasmType::I32,
+        wasmparser::ValType::I64 => WasmType::I64,
+        wasmparser::ValType::F32 => WasmType::F32,
+        wasmparser::ValType::F64 => WasmType::F64,
+        _ => unreachable!(),
     }
 }
 
@@ -174,8 +172,13 @@ bitflags::bitflags! {
 }
 
 impl RequiredOptions {
-    fn for_import(resolve: &Resolve, func: &Function, abi: AbiVariant) -> RequiredOptions {
-        let sig = resolve.wasm_signature(abi, func);
+    fn for_import(
+        resolve: &Resolve,
+        world: WorldId,
+        func: &Function,
+        abi: AbiVariant,
+    ) -> RequiredOptions {
+        let sig = resolve.wasm_signature(world, abi, func);
         let mut ret = RequiredOptions::empty();
         // Lift the params and lower the results for imports
         ret.add_lift(TypeContents::for_types(
@@ -195,8 +198,13 @@ impl RequiredOptions {
         ret
     }
 
-    fn for_export(resolve: &Resolve, func: &Function, abi: AbiVariant) -> RequiredOptions {
-        let sig = resolve.wasm_signature(abi, func);
+    fn for_export(
+        resolve: &Resolve,
+        world: WorldId,
+        func: &Function,
+        abi: AbiVariant,
+    ) -> RequiredOptions {
+        let sig = resolve.wasm_signature(world, abi, func);
         let mut ret = RequiredOptions::empty();
         // Lower the params and lift the results for exports
         ret.add_lower(TypeContents::for_types(
@@ -216,13 +224,14 @@ impl RequiredOptions {
         }
         if let AbiVariant::GuestExportAsync | AbiVariant::GuestExportAsyncStackful = abi {
             ret |= RequiredOptions::ASYNC;
-            ret |= task_return_options_and_type(resolve, func).0;
+            ret |= task_return_options_and_type(resolve, world, func).0;
         }
         ret
     }
 
     fn for_payload(
         resolve: &Resolve,
+        world: WorldId,
         info: &PayloadInfo,
         kind: &PayloadFuncKind,
         async_: bool,
@@ -235,6 +244,7 @@ impl RequiredOptions {
         RequiredOptions::MEMORY
             | RequiredOptions::for_import(
                 resolve,
+                world,
                 &Function {
                     name: String::new(),
                     kind: FunctionKind::Freestanding,
@@ -1084,7 +1094,7 @@ impl<'a> EncodingState<'a> {
                     ret
                 }
             }
-            fn import_type(&mut self, _: InterfaceId, _id: TypeId) -> u32 {
+            fn import_type(&mut self, _: InterfaceId, _id: TypeId) -> Result<u32> {
                 unreachable!()
             }
             fn type_encoding_maps(&mut self) -> &mut TypeEncodingMaps<'a> {
@@ -1127,6 +1137,7 @@ impl<'a> EncodingState<'a> {
 
         let options = RequiredOptions::for_export(
             resolve,
+            self.info.encoder.metadata.world,
             func,
             exports
                 .abi(key, func)
@@ -1166,6 +1177,7 @@ impl<'a> EncodingState<'a> {
     fn encode_shim_instantiation(&mut self) -> Result<(Shims<'a>, fixup::FixupModule)> {
         let mut ret = Shims::default();
         let mut fixups = fixup::FixupModule::default();
+        fixups.index_type = self.info.index_type();
 
         ret.append_indirect(self.info, CustomModule::Main)
             .context("failed to register indirect shims for main module")?;
@@ -1250,8 +1262,16 @@ impl<'a> EncodingState<'a> {
         for shim in ret.shims.values() {
             let type_index = intern_type(
                 &mut types,
-                shim.sig.params.iter().map(to_val_type).collect(),
-                shim.sig.results.iter().map(to_val_type).collect(),
+                shim.sig
+                    .params
+                    .iter()
+                    .map(|ty| self.info.index_type().encoder_val_type(ty))
+                    .collect(),
+                shim.sig
+                    .results
+                    .iter()
+                    .map(|ty| self.info.index_type().encoder_val_type(ty))
+                    .collect(),
             );
 
             let trapping_stub = if self.info.encoder.shim_return_call_ref {
@@ -1720,12 +1740,17 @@ impl<'a> EncodingState<'a> {
                             )
                         });
 
-                        // Declare the resource with this destructor and register it in
-                        // our internal map. This should be the first and only time this
-                        // type is inserted into this map.
+                        // Declare the resource with this destructor and
+                        // register it in our internal map. This should be the
+                        // first and only time this type is inserted into this
+                        // map.
+                        //
+                        // Note that the `rep` of this resource is the index
+                        // type for linear memory and isn't otherwise
+                        // customizable at this time.
                         let resource_idx = self.component.type_resource(
                             Some(def.name.as_ref().unwrap()),
-                            ValType::I32,
+                            self.info.index_type().encoder_ptr(),
                             dtor,
                         );
                         let prev = self
@@ -1923,7 +1948,8 @@ impl<'a> EncodingState<'a> {
                 )
             }
             Import::ExportedTaskReturn(key, interface, func) => {
-                let (options, _sig) = task_return_options_and_type(resolve, func);
+                let (options, _sig) =
+                    task_return_options_and_type(resolve, self.info.encoder.metadata.world, func);
                 let result_ty = func.result;
                 if options.is_empty() || self.memory_index.is_some() {
                     // Note that an "import type encoder" is used here despite
@@ -2162,11 +2188,10 @@ impl<'a> EncodingState<'a> {
                 let index = self.component.thread_index();
                 Ok((ExportKind::Func, index))
             }
-            Import::ThreadNewIndirect => Ok(self.materialize_shim_import(
+            Import::ThreadNewIndirect { closure_ty, .. } => Ok(self.materialize_shim_import(
                 shims,
                 &ShimKind::ThreadNewIndirect {
-                    // This is fixed for now
-                    func_ty: FuncType::new([ValType::I32], []),
+                    func_ty: FuncType::new([(*closure_ty).try_into()?], []),
                 },
             )),
             Import::ThreadResumeLater => {
@@ -2253,7 +2278,8 @@ impl<'a> EncodingState<'a> {
             return Ok(self.materialize_shim_import(shims, &shim_kind));
         }
         let resolve = &self.info.encoder.metadata.resolve;
-        let options = RequiredOptions::for_payload(resolve, info, &kind, async_);
+        let world = self.info.encoder.metadata.world;
+        let options = RequiredOptions::for_payload(resolve, world, info, &kind, async_);
         let func = self.encode_payload_func(
             shims,
             &for_module,
@@ -2703,7 +2729,8 @@ impl<'a> Shims<'a> {
                 // for it, otherwise skip the shim and let it get materialized
                 // naturally later.
                 Import::ExportedTaskReturn(key, interface, func) => {
-                    let (options, sig) = task_return_options_and_type(resolve, func);
+                    let (options, sig) =
+                        task_return_options_and_type(resolve, world.encoder.metadata.world, func);
                     if options.is_empty() || memory_available {
                         continue;
                     }
@@ -2741,7 +2768,7 @@ impl<'a> Shims<'a> {
                         *async_,
                         info,
                         PayloadFuncKind::FutureWrite,
-                        vec![WasmType::I32; 2],
+                        vec![WasmType::I32, WasmType::Pointer],
                         vec![WasmType::I32],
                     );
                 }
@@ -2753,7 +2780,7 @@ impl<'a> Shims<'a> {
                         *async_,
                         info,
                         PayloadFuncKind::FutureRead,
-                        vec![WasmType::I32; 2],
+                        vec![WasmType::I32, WasmType::Pointer],
                         vec![WasmType::I32],
                     );
                 }
@@ -2765,8 +2792,8 @@ impl<'a> Shims<'a> {
                         *async_,
                         info,
                         PayloadFuncKind::StreamWrite,
-                        vec![WasmType::I32; 3],
-                        vec![WasmType::I32],
+                        vec![WasmType::I32, WasmType::Pointer, WasmType::Length],
+                        vec![WasmType::Length],
                     );
                 }
                 Import::StreamRead { async_, info } => {
@@ -2777,8 +2804,8 @@ impl<'a> Shims<'a> {
                         *async_,
                         info,
                         PayloadFuncKind::StreamRead,
-                        vec![WasmType::I32; 3],
-                        vec![WasmType::I32],
+                        vec![WasmType::I32, WasmType::Pointer, WasmType::Length],
+                        vec![WasmType::Length],
                     );
                 }
 
@@ -2793,7 +2820,7 @@ impl<'a> Shims<'a> {
                         options: RequiredOptions::empty(),
                         kind: ShimKind::WaitableSetWait,
                         sig: WasmSignature {
-                            params: vec![WasmType::I32; 2],
+                            params: vec![WasmType::I32, WasmType::Pointer],
                             results: vec![WasmType::I32],
                             indirect_params: false,
                             retptr: false,
@@ -2812,7 +2839,7 @@ impl<'a> Shims<'a> {
                         options: RequiredOptions::empty(),
                         kind: ShimKind::WaitableSetPoll,
                         sig: WasmSignature {
-                            params: vec![WasmType::I32; 2],
+                            params: vec![WasmType::I32, WasmType::Pointer],
                             results: vec![WasmType::I32],
                             indirect_params: false,
                             retptr: false,
@@ -2833,7 +2860,7 @@ impl<'a> Shims<'a> {
                             encoding: *encoding,
                         },
                         sig: WasmSignature {
-                            params: vec![WasmType::I32; 2],
+                            params: vec![WasmType::Pointer, WasmType::Length],
                             results: vec![WasmType::I32],
                             indirect_params: false,
                             retptr: false,
@@ -2855,7 +2882,7 @@ impl<'a> Shims<'a> {
                             encoding: *encoding,
                         },
                         sig: WasmSignature {
-                            params: vec![WasmType::I32; 2],
+                            params: vec![WasmType::I32, WasmType::Pointer],
                             results: vec![],
                             indirect_params: false,
                             retptr: false,
@@ -2871,18 +2898,20 @@ impl<'a> Shims<'a> {
                     );
                 }
 
-                Import::ThreadNewIndirect => {
+                Import::ThreadNewIndirect {
+                    table_idx_ty,
+                    closure_ty,
+                } => {
                     let name = self.shims.len().to_string();
                     self.push(Shim {
                         name,
                         debug_name: "thread.new-indirect".to_string(),
                         options: RequiredOptions::empty(),
                         kind: ShimKind::ThreadNewIndirect {
-                            // This is fixed for now
-                            func_ty: FuncType::new([ValType::I32], vec![]),
+                            func_ty: FuncType::new([(*closure_ty).try_into()?], vec![]),
                         },
                         sig: WasmSignature {
-                            params: vec![WasmType::I32; 2],
+                            params: vec![to_wasm_type(table_idx_ty), to_wasm_type(closure_ty)],
                             results: vec![WasmType::I32],
                             indirect_params: false,
                             retptr: false,
@@ -2910,16 +2939,6 @@ impl<'a> Shims<'a> {
                             retptr: false,
                         },
                     });
-
-                    fn to_wasm_type(ty: &wasmparser::ValType) -> WasmType {
-                        match ty {
-                            wasmparser::ValType::I32 => WasmType::I32,
-                            wasmparser::ValType::I64 => WasmType::I64,
-                            wasmparser::ValType::F32 => WasmType::F32,
-                            wasmparser::ValType::F64 => WasmType::F64,
-                            _ => unreachable!(),
-                        }
-                    }
                 }
 
                 // WIT-level functions may require an indirection, so yield some
@@ -2966,7 +2985,7 @@ impl<'a> Shims<'a> {
                     export: export_name,
                 },
                 sig: WasmSignature {
-                    params: vec![WasmType::I32],
+                    params: vec![WasmType::Pointer],
                     results: Vec::new(),
                     indirect_params: false,
                     retptr: false,
@@ -2994,7 +3013,13 @@ impl<'a> Shims<'a> {
         let debug_name = format!("{module}-{}", info.name);
         let name = self.shims.len().to_string();
 
-        let options = RequiredOptions::for_payload(resolve, info, &kind, async_);
+        let options = RequiredOptions::for_payload(
+            resolve,
+            world.encoder.metadata.world,
+            info,
+            &kind,
+            async_,
+        );
         if !options.contains(RequiredOptions::REALLOC)
             && world.info.imports.imported_memory().is_some()
         {
@@ -3132,8 +3157,8 @@ impl<'a> Shims<'a> {
                 export,
             },
             sig: WasmSignature {
-                params: vec![WasmType::I32; 4],
-                results: vec![WasmType::I32],
+                params: vec![WasmType::Pointer; 4],
+                results: vec![WasmType::Pointer],
                 indirect_params: false,
                 retptr: false,
             },
@@ -3196,8 +3221,9 @@ fn payload_realloc_name<'a>(
     }
 }
 
-fn task_return_options_and_type(
+pub(crate) fn task_return_options_and_type(
     resolve: &Resolve,
+    world: WorldId,
     func: &Function,
 ) -> (RequiredOptions, WasmSignature) {
     let func_tmp = Function {
@@ -3218,26 +3244,32 @@ fn task_return_options_and_type(
         external_id: None,
     };
     let abi = AbiVariant::GuestImport;
-    let mut options = RequiredOptions::for_import(resolve, func, abi);
+    let mut options = RequiredOptions::for_import(resolve, world, func, abi);
     // `task.return` does not support a `realloc` canonical option.
     options.remove(RequiredOptions::REALLOC);
-    let sig = resolve.wasm_signature(abi, &func_tmp);
+    let sig = resolve.wasm_signature(world, abi, &func_tmp);
     (options, sig)
 }
 
 /// Alias argument to an instantiation
 #[derive(Clone, Debug)]
 pub struct Item {
+    /// The alias name for this export
     pub alias: String,
+    /// The kind of export being aliased
     pub kind: ExportKind,
+    /// Which module or adapter the export comes from
     pub which: MainOrAdapter,
+    /// The name of the export in the source module
     pub name: String,
 }
 
 /// Module argument to an instantiation
 #[derive(Debug, PartialEq, Clone)]
 pub enum MainOrAdapter {
+    /// The main module
     Main,
+    /// An adapter module, identified by name
     Adapter(String),
 }
 
@@ -3569,7 +3601,9 @@ impl ComponentEncoder {
         for name in self.adapters.keys() {
             state.encode_exports(CustomModule::Adapter(name))?;
         }
-        state.component.append_names();
+        if self.debug_names {
+            state.component.append_names();
+        }
         state
             .component
             .raw_custom_section(&crate::base_producers().raw_custom_section());
@@ -3738,7 +3772,12 @@ world test {
             .unwrap();
         let world = resolve.select_world(&[pkg], None).unwrap();
 
-        let mut module = dummy_module(&resolve, world, ManglingAndAbi::Standard32);
+        let mut module = dummy_module(
+            &resolve,
+            world,
+            ManglingAndAbi::Standard32,
+            crate::IndexType::I32,
+        );
 
         embed_component_metadata(&mut module, &resolve, world, StringEncoding::UTF8, true).unwrap();
 

@@ -1817,8 +1817,9 @@ impl<'a> FromReader<'a> for RefType {
         match reader.peek()? {
             0x63 | 0x64 => {
                 let nullable = reader.read_u8()? == 0x63;
-                RefType::new(nullable, reader.read()?)
-                    .ok_or_else(|| crate::Error::new("type index too large", pos))
+                RefType::new(nullable, reader.read()?).ok_or_else(|| {
+                    crate::Error::new("implementation limit: type index too large", pos)
+                })
             }
             0x62 => Err(crate::Error::new("unexpected exact type", pos)),
             _ => {

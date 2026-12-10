@@ -1503,89 +1503,117 @@
       ]
     },
     {
-      "type": "module",
-      "line": 426,
-      "name": "Mtable_ex",
+      "type": "assert_uninstantiable",
+      "line": 427,
       "filename": "linking.52.wasm",
+      "module_type": "binary",
+      "text": "out of bounds memory access"
+    },
+    {
+      "type": "assert_return",
+      "line": 440,
+      "action": {
+        "type": "invoke",
+        "module": "Mt",
+        "field": "call",
+        "args": [
+          {
+            "type": "i32",
+            "value": "7"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "type": "i32",
+          "value": "195"
+        }
+      ]
+    },
+    {
+      "type": "module",
+      "line": 443,
+      "name": "Mtable_ex",
+      "filename": "linking.53.wasm",
       "module_type": "binary"
     },
     {
       "type": "register",
-      "line": 432,
+      "line": 449,
       "name": "Mtable_ex",
       "as": "Mtable_ex"
     },
     {
       "type": "module",
-      "line": 434,
-      "filename": "linking.53.wasm",
+      "line": 451,
+      "filename": "linking.54.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_unlinkable",
-      "line": 442,
-      "filename": "linking.54.wasm",
-      "module_type": "binary",
-      "text": "incompatible import type"
-    },
-    {
-      "type": "assert_unlinkable",
-      "line": 446,
+      "line": 459,
       "filename": "linking.55.wasm",
       "module_type": "binary",
       "text": "incompatible import type"
     },
     {
       "type": "assert_unlinkable",
-      "line": 451,
+      "line": 463,
       "filename": "linking.56.wasm",
       "module_type": "binary",
       "text": "incompatible import type"
     },
     {
       "type": "assert_unlinkable",
-      "line": 455,
+      "line": 468,
       "filename": "linking.57.wasm",
       "module_type": "binary",
       "text": "incompatible import type"
     },
     {
       "type": "assert_unlinkable",
-      "line": 460,
+      "line": 472,
       "filename": "linking.58.wasm",
       "module_type": "binary",
       "text": "incompatible import type"
     },
     {
       "type": "assert_unlinkable",
-      "line": 464,
+      "line": 477,
       "filename": "linking.59.wasm",
       "module_type": "binary",
       "text": "incompatible import type"
     },
     {
-      "type": "module",
-      "line": 471,
-      "name": "Mm",
+      "type": "assert_unlinkable",
+      "line": 481,
       "filename": "linking.60.wasm",
+      "module_type": "binary",
+      "text": "incompatible import type"
+    },
+    {
+      "type": "module",
+      "line": 488,
+      "name": "Mm",
+      "filename": "linking.61.wasm",
       "module_type": "binary"
     },
     {
       "type": "register",
-      "line": 479,
+      "line": 496,
       "name": "Mm",
       "as": "Mm"
     },
     {
       "type": "module",
-      "line": 481,
+      "line": 498,
       "name": "Nm",
-      "filename": "linking.61.wasm",
+      "filename": "linking.62.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 493,
+      "line": 510,
       "action": {
         "type": "invoke",
         "module": "Mm",
@@ -1606,7 +1634,7 @@
     },
     {
       "type": "assert_return",
-      "line": 494,
+      "line": 511,
       "action": {
         "type": "invoke",
         "module": "Nm",
@@ -1627,7 +1655,7 @@
     },
     {
       "type": "assert_return",
-      "line": 495,
+      "line": 512,
       "action": {
         "type": "invoke",
         "module": "Nm",
@@ -1648,14 +1676,14 @@
     },
     {
       "type": "module",
-      "line": 497,
+      "line": 514,
       "name": "Om",
-      "filename": "linking.62.wasm",
+      "filename": "linking.63.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 506,
+      "line": 523,
       "action": {
         "type": "invoke",
         "module": "Mm",
@@ -1676,7 +1704,7 @@
     },
     {
       "type": "assert_return",
-      "line": 507,
+      "line": 524,
       "action": {
         "type": "invoke",
         "module": "Nm",
@@ -1697,7 +1725,7 @@
     },
     {
       "type": "assert_return",
-      "line": 508,
+      "line": 525,
       "action": {
         "type": "invoke",
         "module": "Nm",
@@ -1718,7 +1746,7 @@
     },
     {
       "type": "assert_return",
-      "line": 509,
+      "line": 526,
       "action": {
         "type": "invoke",
         "module": "Om",
@@ -1739,27 +1767,27 @@
     },
     {
       "type": "module",
-      "line": 511,
-      "filename": "linking.63.wasm",
+      "line": 528,
+      "filename": "linking.64.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 517,
-      "filename": "linking.64.wasm",
+      "line": 534,
+      "filename": "linking.65.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "module",
-      "line": 524,
+      "line": 541,
       "name": "Pm",
-      "filename": "linking.65.wasm",
+      "filename": "linking.66.wasm",
       "module_type": "binary"
     },
     {
       "type": "assert_return",
-      "line": 532,
+      "line": 549,
       "action": {
         "type": "invoke",
         "module": "Pm",
@@ -1780,7 +1808,7 @@
     },
     {
       "type": "assert_return",
-      "line": 533,
+      "line": 550,
       "action": {
         "type": "invoke",
         "module": "Pm",
@@ -1801,7 +1829,7 @@
     },
     {
       "type": "assert_return",
-      "line": 534,
+      "line": 551,
       "action": {
         "type": "invoke",
         "module": "Pm",
@@ -1822,7 +1850,7 @@
     },
     {
       "type": "assert_return",
-      "line": 535,
+      "line": 552,
       "action": {
         "type": "invoke",
         "module": "Pm",
@@ -1843,7 +1871,7 @@
     },
     {
       "type": "assert_return",
-      "line": 536,
+      "line": 553,
       "action": {
         "type": "invoke",
         "module": "Pm",
@@ -1864,7 +1892,7 @@
     },
     {
       "type": "assert_return",
-      "line": 537,
+      "line": 554,
       "action": {
         "type": "invoke",
         "module": "Pm",
@@ -1885,7 +1913,7 @@
     },
     {
       "type": "assert_return",
-      "line": 538,
+      "line": 555,
       "action": {
         "type": "invoke",
         "module": "Pm",
@@ -1906,7 +1934,7 @@
     },
     {
       "type": "assert_return",
-      "line": 539,
+      "line": 556,
       "action": {
         "type": "invoke",
         "module": "Pm",
@@ -1927,14 +1955,14 @@
     },
     {
       "type": "assert_unlinkable",
-      "line": 542,
-      "filename": "linking.66.wasm",
+      "line": 559,
+      "filename": "linking.67.wasm",
       "module_type": "binary",
       "text": "unknown import"
     },
     {
       "type": "assert_return",
-      "line": 550,
+      "line": 567,
       "action": {
         "type": "invoke",
         "module": "Mm",
@@ -1955,14 +1983,14 @@
     },
     {
       "type": "assert_uninstantiable",
-      "line": 555,
-      "filename": "linking.67.wasm",
+      "line": 572,
+      "filename": "linking.68.wasm",
       "module_type": "binary",
       "text": "out of bounds memory access"
     },
     {
       "type": "assert_return",
-      "line": 563,
+      "line": 580,
       "action": {
         "type": "invoke",
         "module": "Mm",
@@ -1983,7 +2011,7 @@
     },
     {
       "type": "assert_return",
-      "line": 564,
+      "line": 581,
       "action": {
         "type": "invoke",
         "module": "Mm",
@@ -2004,14 +2032,14 @@
     },
     {
       "type": "assert_uninstantiable",
-      "line": 567,
-      "filename": "linking.68.wasm",
+      "line": 584,
+      "filename": "linking.69.wasm",
       "module_type": "binary",
       "text": "out of bounds table access"
     },
     {
       "type": "assert_return",
-      "line": 576,
+      "line": 593,
       "action": {
         "type": "invoke",
         "module": "Mm",
@@ -2032,27 +2060,27 @@
     },
     {
       "type": "module",
-      "line": 579,
+      "line": 596,
       "name": "Ms",
-      "filename": "linking.69.wasm",
+      "filename": "linking.70.wasm",
       "module_type": "binary"
     },
     {
       "type": "register",
-      "line": 590,
+      "line": 607,
       "name": "Ms",
       "as": "Ms"
     },
     {
       "type": "assert_uninstantiable",
-      "line": 593,
-      "filename": "linking.70.wasm",
+      "line": 610,
+      "filename": "linking.71.wasm",
       "module_type": "binary",
       "text": "unreachable"
     },
     {
       "type": "assert_return",
-      "line": 609,
+      "line": 626,
       "action": {
         "type": "invoke",
         "module": "Ms",
@@ -2068,7 +2096,7 @@
     },
     {
       "type": "assert_return",
-      "line": 610,
+      "line": 627,
       "action": {
         "type": "invoke",
         "module": "Ms",
@@ -2081,6 +2109,66 @@
           "value": "57005"
         }
       ]
+    },
+    {
+      "type": "module",
+      "line": 632,
+      "name": "Mr",
+      "filename": "linking.72.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "register",
+      "line": 639,
+      "name": "Mr",
+      "as": "Mr"
+    },
+    {
+      "type": "module",
+      "line": 642,
+      "name": "Nr",
+      "filename": "linking.73.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "register",
+      "line": 654,
+      "name": "Nr",
+      "as": "Nr"
+    },
+    {
+      "type": "module",
+      "line": 656,
+      "filename": "linking.74.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_unlinkable",
+      "line": 665,
+      "filename": "linking.75.wasm",
+      "module_type": "binary",
+      "text": "incompatible import type"
+    },
+    {
+      "type": "assert_unlinkable",
+      "line": 672,
+      "filename": "linking.76.wasm",
+      "module_type": "binary",
+      "text": "incompatible import type"
+    },
+    {
+      "type": "assert_unlinkable",
+      "line": 679,
+      "filename": "linking.77.wasm",
+      "module_type": "binary",
+      "text": "incompatible import type"
+    },
+    {
+      "type": "assert_unlinkable",
+      "line": 686,
+      "filename": "linking.78.wasm",
+      "module_type": "binary",
+      "text": "incompatible import type"
     }
   ]
 }

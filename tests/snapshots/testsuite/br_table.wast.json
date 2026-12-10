@@ -3136,6 +3136,20 @@
       "filename": "br_table.24.wasm",
       "module_type": "binary",
       "text": "unknown label"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1468,
+      "filename": "br_table.25.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 1472,
+      "filename": "br_table.26.wat",
+      "module_type": "text",
+      "text": "unexpected token"
     }
   ]
 }

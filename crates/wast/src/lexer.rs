@@ -208,6 +208,9 @@ pub enum LexError {
     /// should always be preceded and succeeded with a digit of some form.
     LoneUnderscore,
 
+    /// A double underscore was found when parsing a number.
+    DoubleUnderscore,
+
     /// A "confusing" unicode character is present in a comment or a string
     /// literal, such as a character that changes the direction text is
     /// typically displayed in editors. This could cause the human-read
@@ -883,6 +886,9 @@ impl<'a> Lexer<'a> {
         let mut n = n as u32;
         while let Some(c) = it.clone().next() {
             if c == '_' {
+                if last_underscore {
+                    return Err(LexError::DoubleUnderscore);
+                }
                 it.next();
                 last_underscore = true;
                 continue;
@@ -1215,6 +1221,7 @@ impl fmt::Display for LexError {
             NumberTooBig => f.write_str("number is too big to parse")?,
             InvalidUnicodeValue(c) => write!(f, "invalid unicode scalar value 0x{c:x}")?,
             LoneUnderscore => write!(f, "bare underscore in numeric literal")?,
+            DoubleUnderscore => write!(f, "double underscore in numeric literal")?,
             ConfusingUnicode(c) => write!(f, "likely-confusing unicode character found {c:?}")?,
             InvalidUtf8Id(_) => write!(f, "malformed UTF-8 encoding of string-based id")?,
             EmptyId => write!(f, "empty identifier")?,

@@ -1,0 +1,17 @@
+(module
+  (type (;0;) (func (result (ref extern))))
+  (type (;1;) (func (result (ref any))))
+  (func (;0;) (type 0) (result (ref extern))
+    unreachable
+    extern.convert_any
+  )
+  (func (;1;) (type 1) (result (ref any))
+    unreachable
+    any.convert_extern
+  )
+  (func (;2;) (type 1) (result (ref any))
+    unreachable
+    extern.convert_any
+    any.convert_extern
+  )
+)

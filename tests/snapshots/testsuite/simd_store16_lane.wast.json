@@ -1078,9 +1078,23 @@
       "text": "invalid lane index"
     },
     {
-      "type": "assert_invalid",
+      "type": "assert_malformed",
       "line": 296,
-      "filename": "simd_store16_lane.3.wasm",
+      "filename": "simd_store16_lane.3.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_malformed",
+      "line": 304,
+      "filename": "simd_store16_lane.4.wat",
+      "module_type": "text",
+      "text": "unexpected token"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 313,
+      "filename": "simd_store16_lane.5.wasm",
       "module_type": "binary",
       "text": "alignment must not be larger than natural"
     }

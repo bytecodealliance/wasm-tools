@@ -65,6 +65,8 @@ pub struct Config {
     fold_instructions: bool,
     indent_text: String,
     print_operand_stack: bool,
+    #[cfg(feature = "features")]
+    features: wasmparser::WasmFeatures,
 }
 
 impl Default for Config {
@@ -76,6 +78,8 @@ impl Default for Config {
             fold_instructions: false,
             indent_text: "  ".to_string(),
             print_operand_stack: false,
+            #[cfg(feature = "features")]
+            features: wasmparser::WasmFeatures::all(),
         }
     }
 }
@@ -183,11 +187,13 @@ impl State {
     }
 }
 
+#[derive(Clone, PartialEq)]
 struct Naming {
     name: String,
     kind: NamingKind,
 }
 
+#[derive(Clone, PartialEq)]
 enum NamingKind {
     DollarName,
     DollarQuotedName,
@@ -285,6 +291,15 @@ impl Config {
         self
     }
 
+    /// Select the set of WebAssembly features used when decoding the input.
+    ///
+    /// The default setting is [`WasmFeatures::all`](wasmparser::WasmFeatures::all).
+    #[cfg(feature = "features")]
+    pub fn features(&mut self, features: wasmparser::WasmFeatures) -> &mut Self {
+        self.features = features;
+        self
+    }
+
     /// Print a WebAssembly binary.
     ///
     /// This function takes an entire `wasm` binary blob and prints it to the
@@ -358,6 +373,7 @@ impl Printer<'_, '_> {
         mut bytes: &'a [u8],
         mut parser: Parser,
         state: &mut State,
+        parent: Option<&State>,
     ) -> Result<()> {
         loop {
             let payload = match parser.parse(bytes, true)? {
@@ -415,6 +431,23 @@ impl Printer<'_, '_> {
             }
         }
 
+        // A nested component is printed with the name its parent gives it
+        // rather than the one in its own name section, so that's the name
+        // outer aliases refer to it by.
+        #[cfg(feature = "component-model")]
+        if let Some(parent) = parent {
+            if state.encoding == Encoding::Component {
+                state.name = parent
+                    .component
+                    .component_names
+                    .index_to_name
+                    .get(&parent.component.components)
+                    .cloned();
+            }
+        }
+        #[cfg(not(feature = "component-model"))]
+        let _ = parent;
+
         Ok(())
     }
 
@@ -441,11 +474,13 @@ impl Printer<'_, '_> {
         let mut expected = None;
         let mut states: Vec<State> = Vec::new();
         let mut parser = Parser::new(0);
+        #[cfg(feature = "features")]
+        parser.set_features(self.config.features);
         #[cfg(feature = "component-model")]
         let mut parsers = Vec::new();
 
         let mut validator = if self.config.print_operand_stack {
-            operand_stack::Validator::new()
+            operand_stack::Validator::new(self.config)
         } else {
             None
         };
@@ -521,11 +556,11 @@ impl Printer<'_, '_> {
                     }
 
                     let len = states.len();
-                    let state = states.last_mut().unwrap();
+                    let (state, parents) = states.split_last_mut().unwrap();
 
                     // First up try to find the `name` subsection which we'll use to print
                     // pretty names everywhere.
-                    self.read_names(bytes, parser.clone(), state)?;
+                    self.read_names(bytes, parser.clone(), state, parents.last())?;
 
                     if len == 1 {
                         if let Some(name) = state.name.as_ref() {

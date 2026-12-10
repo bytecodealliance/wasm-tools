@@ -228,3 +228,40 @@
   )
   "cannot specify `gc` without also specifying a `core-type` for lowerings"
 )
+
+;; Recursion groups in component and instance types.
+(component
+  (type (component
+    (core rec)
+    (core rec
+      (type $a (func))
+      (type (struct (field (ref null $a))))
+    )
+  ))
+  (type (instance
+    (core type (func))
+    (core rec (type $f (func)))
+    (core type (func (param (ref $f))))
+    (core type (module
+      (alias outer 1 $f (type $g))
+      (import "" "f" (func (type $g)))
+      (import "" "g" (func))
+    ))
+  ))
+)
+
+;; Named types used in the globals and tables of a module type, both local and
+;; outer-aliased.
+(component
+  (type (instance
+    (core type $s (struct))
+    (core type (module
+      (alias outer 1 $s (type $outer))
+      (type $local (struct))
+      (import "" "g" (global (ref null $outer)))
+      (import "" "t" (table 1 (ref null $local)))
+      (export "g2" (global (mut (ref null $local))))
+      (export "t2" (table 1 (ref null $outer)))
+    ))
+  ))
+)

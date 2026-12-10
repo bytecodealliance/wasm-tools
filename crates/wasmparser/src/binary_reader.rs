@@ -789,6 +789,13 @@ where
     }
 }
 
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum MemArgKind {
+    Plain,
+    Op,
+    Rmw,
+}
+
 impl<'a> BinaryReader<'a> {
     /// Function that must be called after the last opcode in an expression (instruction sequence)
     /// has been processed. Returns an error if there is extra data after the operators.
@@ -1284,6 +1291,7 @@ impl<'a> BinaryReader<'a> {
             0x1c => visitor.visit_ref_i31(),
             0x1d => visitor.visit_i31_get_s(),
             0x1e => visitor.visit_i31_get_u(),
+            0x1f => visitor.visit_ref_i31_shared(),
 
             0x20 => {
                 let type_index = self.read_var_u32()?;
@@ -1758,105 +1766,110 @@ impl<'a> BinaryReader<'a> {
             0x01 => visitor.visit_memory_atomic_wait32(self.read_memarg(2)?),
             0x02 => visitor.visit_memory_atomic_wait64(self.read_memarg(3)?),
             0x03 => {
-                if self.read_u8()? != 0 {
-                    bail!(pos, "nonzero byte after `atomic.fence`");
-                }
-                visitor.visit_atomic_fence()
+                let ordering = if self.acquire_release_atomics() {
+                    self.read_ordering()?
+                } else {
+                    if self.read_u8()? != 0 {
+                        bail!(pos, "nonzero byte after `atomic.fence`");
+                    }
+                    Ordering::SeqCst
+                };
+                visitor.visit_atomic_fence(ordering)
             }
-            0x10 => visitor.visit_i32_atomic_load(self.read_memarg(2)?),
-            0x11 => visitor.visit_i64_atomic_load(self.read_memarg(3)?),
-            0x12 => visitor.visit_i32_atomic_load8_u(self.read_memarg(0)?),
-            0x13 => visitor.visit_i32_atomic_load16_u(self.read_memarg(1)?),
-            0x14 => visitor.visit_i64_atomic_load8_u(self.read_memarg(0)?),
-            0x15 => visitor.visit_i64_atomic_load16_u(self.read_memarg(1)?),
-            0x16 => visitor.visit_i64_atomic_load32_u(self.read_memarg(2)?),
-            0x17 => visitor.visit_i32_atomic_store(self.read_memarg(2)?),
-            0x18 => visitor.visit_i64_atomic_store(self.read_memarg(3)?),
-            0x19 => visitor.visit_i32_atomic_store8(self.read_memarg(0)?),
-            0x1a => visitor.visit_i32_atomic_store16(self.read_memarg(1)?),
-            0x1b => visitor.visit_i64_atomic_store8(self.read_memarg(0)?),
-            0x1c => visitor.visit_i64_atomic_store16(self.read_memarg(1)?),
-            0x1d => visitor.visit_i64_atomic_store32(self.read_memarg(2)?),
-            0x1e => visitor.visit_i32_atomic_rmw_add(self.read_memarg(2)?),
-            0x1f => visitor.visit_i64_atomic_rmw_add(self.read_memarg(3)?),
-            0x20 => visitor.visit_i32_atomic_rmw8_add_u(self.read_memarg(0)?),
-            0x21 => visitor.visit_i32_atomic_rmw16_add_u(self.read_memarg(1)?),
-            0x22 => visitor.visit_i64_atomic_rmw8_add_u(self.read_memarg(0)?),
-            0x23 => visitor.visit_i64_atomic_rmw16_add_u(self.read_memarg(1)?),
-            0x24 => visitor.visit_i64_atomic_rmw32_add_u(self.read_memarg(2)?),
-            0x25 => visitor.visit_i32_atomic_rmw_sub(self.read_memarg(2)?),
-            0x26 => visitor.visit_i64_atomic_rmw_sub(self.read_memarg(3)?),
-            0x27 => visitor.visit_i32_atomic_rmw8_sub_u(self.read_memarg(0)?),
-            0x28 => visitor.visit_i32_atomic_rmw16_sub_u(self.read_memarg(1)?),
-            0x29 => visitor.visit_i64_atomic_rmw8_sub_u(self.read_memarg(0)?),
-            0x2a => visitor.visit_i64_atomic_rmw16_sub_u(self.read_memarg(1)?),
-            0x2b => visitor.visit_i64_atomic_rmw32_sub_u(self.read_memarg(2)?),
-            0x2c => visitor.visit_i32_atomic_rmw_and(self.read_memarg(2)?),
-            0x2d => visitor.visit_i64_atomic_rmw_and(self.read_memarg(3)?),
-            0x2e => visitor.visit_i32_atomic_rmw8_and_u(self.read_memarg(0)?),
-            0x2f => visitor.visit_i32_atomic_rmw16_and_u(self.read_memarg(1)?),
-            0x30 => visitor.visit_i64_atomic_rmw8_and_u(self.read_memarg(0)?),
-            0x31 => visitor.visit_i64_atomic_rmw16_and_u(self.read_memarg(1)?),
-            0x32 => visitor.visit_i64_atomic_rmw32_and_u(self.read_memarg(2)?),
-            0x33 => visitor.visit_i32_atomic_rmw_or(self.read_memarg(2)?),
-            0x34 => visitor.visit_i64_atomic_rmw_or(self.read_memarg(3)?),
-            0x35 => visitor.visit_i32_atomic_rmw8_or_u(self.read_memarg(0)?),
-            0x36 => visitor.visit_i32_atomic_rmw16_or_u(self.read_memarg(1)?),
-            0x37 => visitor.visit_i64_atomic_rmw8_or_u(self.read_memarg(0)?),
-            0x38 => visitor.visit_i64_atomic_rmw16_or_u(self.read_memarg(1)?),
-            0x39 => visitor.visit_i64_atomic_rmw32_or_u(self.read_memarg(2)?),
-            0x3a => visitor.visit_i32_atomic_rmw_xor(self.read_memarg(2)?),
-            0x3b => visitor.visit_i64_atomic_rmw_xor(self.read_memarg(3)?),
-            0x3c => visitor.visit_i32_atomic_rmw8_xor_u(self.read_memarg(0)?),
-            0x3d => visitor.visit_i32_atomic_rmw16_xor_u(self.read_memarg(1)?),
-            0x3e => visitor.visit_i64_atomic_rmw8_xor_u(self.read_memarg(0)?),
-            0x3f => visitor.visit_i64_atomic_rmw16_xor_u(self.read_memarg(1)?),
-            0x40 => visitor.visit_i64_atomic_rmw32_xor_u(self.read_memarg(2)?),
-            0x41 => visitor.visit_i32_atomic_rmw_xchg(self.read_memarg(2)?),
-            0x42 => visitor.visit_i64_atomic_rmw_xchg(self.read_memarg(3)?),
-            0x43 => visitor.visit_i32_atomic_rmw8_xchg_u(self.read_memarg(0)?),
-            0x44 => visitor.visit_i32_atomic_rmw16_xchg_u(self.read_memarg(1)?),
-            0x45 => visitor.visit_i64_atomic_rmw8_xchg_u(self.read_memarg(0)?),
-            0x46 => visitor.visit_i64_atomic_rmw16_xchg_u(self.read_memarg(1)?),
-            0x47 => visitor.visit_i64_atomic_rmw32_xchg_u(self.read_memarg(2)?),
-            0x48 => visitor.visit_i32_atomic_rmw_cmpxchg(self.read_memarg(2)?),
-            0x49 => visitor.visit_i64_atomic_rmw_cmpxchg(self.read_memarg(3)?),
-            0x4a => visitor.visit_i32_atomic_rmw8_cmpxchg_u(self.read_memarg(0)?),
-            0x4b => visitor.visit_i32_atomic_rmw16_cmpxchg_u(self.read_memarg(1)?),
-            0x4c => visitor.visit_i64_atomic_rmw8_cmpxchg_u(self.read_memarg(0)?),
-            0x4d => visitor.visit_i64_atomic_rmw16_cmpxchg_u(self.read_memarg(1)?),
-            0x4e => visitor.visit_i64_atomic_rmw32_cmpxchg_u(self.read_memarg(2)?),
+            0x04 => visitor.visit_pause(),
+            0x10 => visitor.visit_i32_atomic_load(self.read_atomic_memarg(2)?),
+            0x11 => visitor.visit_i64_atomic_load(self.read_atomic_memarg(3)?),
+            0x12 => visitor.visit_i32_atomic_load8_u(self.read_atomic_memarg(0)?),
+            0x13 => visitor.visit_i32_atomic_load16_u(self.read_atomic_memarg(1)?),
+            0x14 => visitor.visit_i64_atomic_load8_u(self.read_atomic_memarg(0)?),
+            0x15 => visitor.visit_i64_atomic_load16_u(self.read_atomic_memarg(1)?),
+            0x16 => visitor.visit_i64_atomic_load32_u(self.read_atomic_memarg(2)?),
+            0x17 => visitor.visit_i32_atomic_store(self.read_atomic_memarg(2)?),
+            0x18 => visitor.visit_i64_atomic_store(self.read_atomic_memarg(3)?),
+            0x19 => visitor.visit_i32_atomic_store8(self.read_atomic_memarg(0)?),
+            0x1a => visitor.visit_i32_atomic_store16(self.read_atomic_memarg(1)?),
+            0x1b => visitor.visit_i64_atomic_store8(self.read_atomic_memarg(0)?),
+            0x1c => visitor.visit_i64_atomic_store16(self.read_atomic_memarg(1)?),
+            0x1d => visitor.visit_i64_atomic_store32(self.read_atomic_memarg(2)?),
+            0x1e => visitor.visit_i32_atomic_rmw_add(self.read_atomic_rmw_memarg(2)?),
+            0x1f => visitor.visit_i64_atomic_rmw_add(self.read_atomic_rmw_memarg(3)?),
+            0x20 => visitor.visit_i32_atomic_rmw8_add_u(self.read_atomic_rmw_memarg(0)?),
+            0x21 => visitor.visit_i32_atomic_rmw16_add_u(self.read_atomic_rmw_memarg(1)?),
+            0x22 => visitor.visit_i64_atomic_rmw8_add_u(self.read_atomic_rmw_memarg(0)?),
+            0x23 => visitor.visit_i64_atomic_rmw16_add_u(self.read_atomic_rmw_memarg(1)?),
+            0x24 => visitor.visit_i64_atomic_rmw32_add_u(self.read_atomic_rmw_memarg(2)?),
+            0x25 => visitor.visit_i32_atomic_rmw_sub(self.read_atomic_rmw_memarg(2)?),
+            0x26 => visitor.visit_i64_atomic_rmw_sub(self.read_atomic_rmw_memarg(3)?),
+            0x27 => visitor.visit_i32_atomic_rmw8_sub_u(self.read_atomic_rmw_memarg(0)?),
+            0x28 => visitor.visit_i32_atomic_rmw16_sub_u(self.read_atomic_rmw_memarg(1)?),
+            0x29 => visitor.visit_i64_atomic_rmw8_sub_u(self.read_atomic_rmw_memarg(0)?),
+            0x2a => visitor.visit_i64_atomic_rmw16_sub_u(self.read_atomic_rmw_memarg(1)?),
+            0x2b => visitor.visit_i64_atomic_rmw32_sub_u(self.read_atomic_rmw_memarg(2)?),
+            0x2c => visitor.visit_i32_atomic_rmw_and(self.read_atomic_rmw_memarg(2)?),
+            0x2d => visitor.visit_i64_atomic_rmw_and(self.read_atomic_rmw_memarg(3)?),
+            0x2e => visitor.visit_i32_atomic_rmw8_and_u(self.read_atomic_rmw_memarg(0)?),
+            0x2f => visitor.visit_i32_atomic_rmw16_and_u(self.read_atomic_rmw_memarg(1)?),
+            0x30 => visitor.visit_i64_atomic_rmw8_and_u(self.read_atomic_rmw_memarg(0)?),
+            0x31 => visitor.visit_i64_atomic_rmw16_and_u(self.read_atomic_rmw_memarg(1)?),
+            0x32 => visitor.visit_i64_atomic_rmw32_and_u(self.read_atomic_rmw_memarg(2)?),
+            0x33 => visitor.visit_i32_atomic_rmw_or(self.read_atomic_rmw_memarg(2)?),
+            0x34 => visitor.visit_i64_atomic_rmw_or(self.read_atomic_rmw_memarg(3)?),
+            0x35 => visitor.visit_i32_atomic_rmw8_or_u(self.read_atomic_rmw_memarg(0)?),
+            0x36 => visitor.visit_i32_atomic_rmw16_or_u(self.read_atomic_rmw_memarg(1)?),
+            0x37 => visitor.visit_i64_atomic_rmw8_or_u(self.read_atomic_rmw_memarg(0)?),
+            0x38 => visitor.visit_i64_atomic_rmw16_or_u(self.read_atomic_rmw_memarg(1)?),
+            0x39 => visitor.visit_i64_atomic_rmw32_or_u(self.read_atomic_rmw_memarg(2)?),
+            0x3a => visitor.visit_i32_atomic_rmw_xor(self.read_atomic_rmw_memarg(2)?),
+            0x3b => visitor.visit_i64_atomic_rmw_xor(self.read_atomic_rmw_memarg(3)?),
+            0x3c => visitor.visit_i32_atomic_rmw8_xor_u(self.read_atomic_rmw_memarg(0)?),
+            0x3d => visitor.visit_i32_atomic_rmw16_xor_u(self.read_atomic_rmw_memarg(1)?),
+            0x3e => visitor.visit_i64_atomic_rmw8_xor_u(self.read_atomic_rmw_memarg(0)?),
+            0x3f => visitor.visit_i64_atomic_rmw16_xor_u(self.read_atomic_rmw_memarg(1)?),
+            0x40 => visitor.visit_i64_atomic_rmw32_xor_u(self.read_atomic_rmw_memarg(2)?),
+            0x41 => visitor.visit_i32_atomic_rmw_xchg(self.read_atomic_rmw_memarg(2)?),
+            0x42 => visitor.visit_i64_atomic_rmw_xchg(self.read_atomic_rmw_memarg(3)?),
+            0x43 => visitor.visit_i32_atomic_rmw8_xchg_u(self.read_atomic_rmw_memarg(0)?),
+            0x44 => visitor.visit_i32_atomic_rmw16_xchg_u(self.read_atomic_rmw_memarg(1)?),
+            0x45 => visitor.visit_i64_atomic_rmw8_xchg_u(self.read_atomic_rmw_memarg(0)?),
+            0x46 => visitor.visit_i64_atomic_rmw16_xchg_u(self.read_atomic_rmw_memarg(1)?),
+            0x47 => visitor.visit_i64_atomic_rmw32_xchg_u(self.read_atomic_rmw_memarg(2)?),
+            0x48 => visitor.visit_i32_atomic_rmw_cmpxchg(self.read_atomic_rmw_memarg(2)?),
+            0x49 => visitor.visit_i64_atomic_rmw_cmpxchg(self.read_atomic_rmw_memarg(3)?),
+            0x4a => visitor.visit_i32_atomic_rmw8_cmpxchg_u(self.read_atomic_rmw_memarg(0)?),
+            0x4b => visitor.visit_i32_atomic_rmw16_cmpxchg_u(self.read_atomic_rmw_memarg(1)?),
+            0x4c => visitor.visit_i64_atomic_rmw8_cmpxchg_u(self.read_atomic_rmw_memarg(0)?),
+            0x4d => visitor.visit_i64_atomic_rmw16_cmpxchg_u(self.read_atomic_rmw_memarg(1)?),
+            0x4e => visitor.visit_i64_atomic_rmw32_cmpxchg_u(self.read_atomic_rmw_memarg(2)?),
 
             // Decode shared-everything-threads proposal.
             0x4f => visitor.visit_global_atomic_get(self.read_ordering()?, self.read_var_u32()?),
             0x50 => visitor.visit_global_atomic_set(self.read_ordering()?, self.read_var_u32()?),
             0x51 => {
-                visitor.visit_global_atomic_rmw_add(self.read_ordering()?, self.read_var_u32()?)
+                visitor.visit_global_atomic_rmw_add(self.read_rmw_ordering()?, self.read_var_u32()?)
             }
             0x52 => {
-                visitor.visit_global_atomic_rmw_sub(self.read_ordering()?, self.read_var_u32()?)
+                visitor.visit_global_atomic_rmw_sub(self.read_rmw_ordering()?, self.read_var_u32()?)
             }
             0x53 => {
-                visitor.visit_global_atomic_rmw_and(self.read_ordering()?, self.read_var_u32()?)
+                visitor.visit_global_atomic_rmw_and(self.read_rmw_ordering()?, self.read_var_u32()?)
             }
-            0x54 => visitor.visit_global_atomic_rmw_or(self.read_ordering()?, self.read_var_u32()?),
+            0x54 => {
+                visitor.visit_global_atomic_rmw_or(self.read_rmw_ordering()?, self.read_var_u32()?)
+            }
             0x55 => {
-                visitor.visit_global_atomic_rmw_xor(self.read_ordering()?, self.read_var_u32()?)
+                visitor.visit_global_atomic_rmw_xor(self.read_rmw_ordering()?, self.read_var_u32()?)
             }
-            0x56 => {
-                visitor.visit_global_atomic_rmw_xchg(self.read_ordering()?, self.read_var_u32()?)
-            }
-            0x57 => {
-                visitor.visit_global_atomic_rmw_cmpxchg(self.read_ordering()?, self.read_var_u32()?)
-            }
+            0x56 => visitor
+                .visit_global_atomic_rmw_xchg(self.read_rmw_ordering()?, self.read_var_u32()?),
+            0x57 => visitor
+                .visit_global_atomic_rmw_cmpxchg(self.read_rmw_ordering()?, self.read_var_u32()?),
             0x58 => visitor.visit_table_atomic_get(self.read_ordering()?, self.read_var_u32()?),
             0x59 => visitor.visit_table_atomic_set(self.read_ordering()?, self.read_var_u32()?),
             0x5a => {
-                visitor.visit_table_atomic_rmw_xchg(self.read_ordering()?, self.read_var_u32()?)
+                visitor.visit_table_atomic_rmw_xchg(self.read_rmw_ordering()?, self.read_var_u32()?)
             }
-            0x5b => {
-                visitor.visit_table_atomic_rmw_cmpxchg(self.read_ordering()?, self.read_var_u32()?)
-            }
+            0x5b => visitor
+                .visit_table_atomic_rmw_cmpxchg(self.read_rmw_ordering()?, self.read_var_u32()?),
             0x5c => visitor.visit_struct_atomic_get(
                 self.read_ordering()?,
                 self.read_var_u32()?,
@@ -1878,37 +1891,37 @@ impl<'a> BinaryReader<'a> {
                 self.read_var_u32()?,
             ),
             0x60 => visitor.visit_struct_atomic_rmw_add(
-                self.read_ordering()?,
+                self.read_rmw_ordering()?,
                 self.read_var_u32()?,
                 self.read_var_u32()?,
             ),
             0x61 => visitor.visit_struct_atomic_rmw_sub(
-                self.read_ordering()?,
+                self.read_rmw_ordering()?,
                 self.read_var_u32()?,
                 self.read_var_u32()?,
             ),
             0x62 => visitor.visit_struct_atomic_rmw_and(
-                self.read_ordering()?,
+                self.read_rmw_ordering()?,
                 self.read_var_u32()?,
                 self.read_var_u32()?,
             ),
             0x63 => visitor.visit_struct_atomic_rmw_or(
-                self.read_ordering()?,
+                self.read_rmw_ordering()?,
                 self.read_var_u32()?,
                 self.read_var_u32()?,
             ),
             0x64 => visitor.visit_struct_atomic_rmw_xor(
-                self.read_ordering()?,
+                self.read_rmw_ordering()?,
                 self.read_var_u32()?,
                 self.read_var_u32()?,
             ),
             0x65 => visitor.visit_struct_atomic_rmw_xchg(
-                self.read_ordering()?,
+                self.read_rmw_ordering()?,
                 self.read_var_u32()?,
                 self.read_var_u32()?,
             ),
             0x66 => visitor.visit_struct_atomic_rmw_cmpxchg(
-                self.read_ordering()?,
+                self.read_rmw_ordering()?,
                 self.read_var_u32()?,
                 self.read_var_u32()?,
             ),
@@ -1916,41 +1929,124 @@ impl<'a> BinaryReader<'a> {
             0x68 => visitor.visit_array_atomic_get_s(self.read_ordering()?, self.read_var_u32()?),
             0x69 => visitor.visit_array_atomic_get_u(self.read_ordering()?, self.read_var_u32()?),
             0x6a => visitor.visit_array_atomic_set(self.read_ordering()?, self.read_var_u32()?),
-            0x6b => visitor.visit_array_atomic_rmw_add(self.read_ordering()?, self.read_var_u32()?),
-            0x6c => visitor.visit_array_atomic_rmw_sub(self.read_ordering()?, self.read_var_u32()?),
-            0x6d => visitor.visit_array_atomic_rmw_and(self.read_ordering()?, self.read_var_u32()?),
-            0x6e => visitor.visit_array_atomic_rmw_or(self.read_ordering()?, self.read_var_u32()?),
-            0x6f => visitor.visit_array_atomic_rmw_xor(self.read_ordering()?, self.read_var_u32()?),
+            0x6b => {
+                visitor.visit_array_atomic_rmw_add(self.read_rmw_ordering()?, self.read_var_u32()?)
+            }
+            0x6c => {
+                visitor.visit_array_atomic_rmw_sub(self.read_rmw_ordering()?, self.read_var_u32()?)
+            }
+            0x6d => {
+                visitor.visit_array_atomic_rmw_and(self.read_rmw_ordering()?, self.read_var_u32()?)
+            }
+            0x6e => {
+                visitor.visit_array_atomic_rmw_or(self.read_rmw_ordering()?, self.read_var_u32()?)
+            }
+            0x6f => {
+                visitor.visit_array_atomic_rmw_xor(self.read_rmw_ordering()?, self.read_var_u32()?)
+            }
             0x70 => {
-                visitor.visit_array_atomic_rmw_xchg(self.read_ordering()?, self.read_var_u32()?)
+                visitor.visit_array_atomic_rmw_xchg(self.read_rmw_ordering()?, self.read_var_u32()?)
             }
-            0x71 => {
-                visitor.visit_array_atomic_rmw_cmpxchg(self.read_ordering()?, self.read_var_u32()?)
-            }
-            0x72 => visitor.visit_ref_i31_shared(),
-
+            0x71 => visitor
+                .visit_array_atomic_rmw_cmpxchg(self.read_rmw_ordering()?, self.read_var_u32()?),
             _ => bail!(pos, "unknown 0xfe subopcode: 0x{code:x}"),
         })
     }
 
     fn read_memarg(&mut self, max_align: u8) -> Result<MemArg> {
-        let flags_pos = self.original_position();
-        let mut flags = self.read_var_u32()?;
+        self.read_memarg_with_ordering(max_align, MemArgKind::Plain)
+    }
 
-        let memory = if self.multi_memory() && flags & (1 << 6) != 0 {
+    fn read_atomic_memarg(&mut self, max_align: u8) -> Result<MemArg> {
+        self.read_memarg_with_ordering(max_align, MemArgKind::Op)
+    }
+
+    fn read_atomic_rmw_memarg(&mut self, max_align: u8) -> Result<MemArg> {
+        self.read_memarg_with_ordering(max_align, MemArgKind::Rmw)
+    }
+
+    fn read_memarg_with_ordering(&mut self, max_align: u8, kind: MemArgKind) -> Result<MemArg> {
+        let flags_pos = self.original_position();
+
+        // The interpretation of the `flags_and_align` 32-bit leb read here is
+        // a bit messy as it's got some history to it. Originally this was just
+        // the log_2(alignment) for this memarg, but large values are rejected
+        // by validation. Later the multi-memory proposal came and took bit 6 as
+        // "there's a memory index to decode". Later the acquire-release-atomics
+        // proposal took bit 4 for a memory ordering immediate, and later the
+        // multibyte-array-access proposal took bit 5 for "there's a type index
+        // to decode".
+        //
+        // To add to complications wasmparser is trying to pass spec tests for
+        // all these currently in-flight proposals. Namely the official spec
+        // test suite only has multi-memory merged in, so bits 4 & 5 are
+        // considered validation errors if set.
+        //
+        // The goal of this is to read a 32-bit leb here, mask out the
+        // alignment, and then process any bits in the flags that are read.  Any
+        // flags remaining after processing are considered a parse error.  To
+        // pass spec tests this dynamically changes the mask used to get the
+        // alignment from `flags_and_align` depending on the proposals enabled.
+        // Once everything is default-enabled and merged to the spec upstream
+        // this should be cleaned up to just take the lower 4 bits for
+        // alignment.
+        let flags_and_align = self.read_var_u32()?;
+        let mut align_mask = 0b11_1111;
+        if self.acquire_release_atomics() {
+            align_mask &= !(1 << 4);
+        }
+        if self.multibyte_array_access() {
+            align_mask &= !(1 << 5);
+        }
+        let align = (flags_and_align & align_mask) as u8;
+        let mut flags = flags_and_align & !align_mask;
+
+        // Bit 6 of `flags` indicates a memory index is present (the
+        // multi-memory proposal.
+        //
+        // Bit 5 of `flags` indicates a type index is present, but
+        // multibyte-array-access isn't implemented here yet.
+        //
+        // Both flags can't be specified at the same time.
+        if flags & 0b110_0000 == 0b110_0000 {
+            bail!(flags_pos, "cannot specify both memory and array index");
+        }
+        let target = if self.multi_memory() && flags & (1 << 6) != 0 {
             flags ^= 1 << 6;
-            self.read_var_u32()?
+            MemArgTarget::Memory(self.read_var_u32()?)
+        } else if self.multibyte_array_access() && flags & (1 << 5) != 0 {
+            flags ^= 1 << 5;
+            MemArgTarget::Array(self.read_var_u32()?)
         } else {
-            0
+            MemArgTarget::Memory(0)
         };
-        let max_flag_bits = if self.multi_memory() { 6 } else { 5 };
-        if flags >= (1 << max_flag_bits) {
+
+        // Bit 4 of `flags` indicates that a memory ordering immediate is
+        // present, encoded after any index.
+        let ordering = if !self.acquire_release_atomics() || flags & (1 << 4) == 0 {
+            None
+        } else if kind == MemArgKind::Plain {
+            bail!(
+                flags_pos,
+                "cannot specify atomic ordering on non-atomic instruction"
+            )
+        } else {
+            flags ^= 1 << 4;
+            Some(match kind {
+                MemArgKind::Op => MemArgOrdering::Op(self.read_ordering()?),
+                MemArgKind::Rmw => MemArgOrdering::Rmw(self.read_rmw_ordering()?),
+                MemArgKind::Plain => unreachable!(),
+            })
+        };
+
+        // Unprocessed flags at this point are an error.
+        if flags != 0 {
             return Err(Error::new(
-                "malformed memop alignment: alignment too large",
+                "malformed memop: reserved flags bits set",
                 flags_pos,
             ));
         }
-        let align = flags as u8;
+
         let offset = if self.memory64() {
             self.read_var_u64()?
         } else {
@@ -1960,17 +2056,30 @@ impl<'a> BinaryReader<'a> {
             align,
             max_align,
             offset,
-            memory,
+            target,
+            ordering,
         })
     }
 
     fn read_ordering(&mut self) -> Result<Ordering> {
-        let byte = self.read_var_u32()?;
+        let byte = self.read_u8()?;
         match byte {
             0 => Ok(Ordering::SeqCst),
             1 => Ok(Ordering::AcqRel),
             x => Err(Error::new(
                 format!("invalid atomic consistency ordering {x}"),
+                self.original_position() - 1,
+            )),
+        }
+    }
+
+    fn read_rmw_ordering(&mut self) -> Result<Ordering> {
+        let byte = self.read_u8()?;
+        match byte {
+            0x00 => Ok(Ordering::SeqCst),
+            0x11 => Ok(Ordering::AcqRel),
+            x => Err(Error::new(
+                format!("invalid atomic consistency ordering 0x{x:x}"),
                 self.original_position() - 1,
             )),
         }

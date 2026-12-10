@@ -462,6 +462,24 @@ impl Printer<'_, '_> {
         Ok(&states[states.len() - count - 1])
     }
 
+    /// Prints the `count` of an outer alias as the identifier of the scope it
+    /// refers to, unless a scope in between has the same identifier, which
+    /// the identifier would refer to instead.
+    fn print_outer_count(&mut self, states: &[State], count: u32) -> Result<()> {
+        if let Some(i) = states.len().checked_sub(count as usize + 1) {
+            if let Some(name) = &states[i].name {
+                let shadowed = states[i + 1..]
+                    .iter()
+                    .any(|s| s.name.as_ref() == Some(name));
+                if !shadowed {
+                    return name.write_identifier(self);
+                }
+            }
+        }
+        write!(self.result, "{count}")?;
+        Ok(())
+    }
+
     pub(crate) fn print_outer_alias(
         &mut self,
         states: &mut [State],
@@ -479,11 +497,7 @@ impl Printer<'_, '_> {
             }
         };
         self.start_group("alias outer ")?;
-        if let Some(name) = outer.name.as_ref() {
-            name.write(self)?;
-        } else {
-            write!(self.result, "{count}")?;
-        }
+        self.print_outer_count(states, count)?;
         self.result.write_str(" ")?;
         match kind {
             OuterAliasKind::Type => {
@@ -955,23 +969,36 @@ impl Printer<'_, '_> {
                         me.print_idx(&state.component.type_names, resource)
                     })?;
                 }
-                CanonicalFunction::ThreadSpawnRef { func_ty_index } => {
+                CanonicalFunction::ThreadSpawnRef {
+                    shared,
+                    func_ty_index,
+                } => {
                     self.print_intrinsic(state, "canon thread.spawn-ref ", &|me, state| {
+                        if shared {
+                            me.result.write_str("shared ")?;
+                        }
                         me.print_idx(&state.core.type_names, func_ty_index)
                     })?;
                 }
                 CanonicalFunction::ThreadSpawnIndirect {
+                    shared,
                     func_ty_index,
                     table_index,
                 } => {
                     self.print_intrinsic(state, "canon thread.spawn-indirect ", &|me, state| {
+                        if shared {
+                            me.result.write_str("shared ")?;
+                        }
                         me.print_idx(&state.core.type_names, func_ty_index)?;
                         me.result.write_str(" ")?;
                         me.print_idx(&state.core.table_names, table_index)
                     })?;
                 }
-                CanonicalFunction::ThreadAvailableParallelism => {
-                    self.print_intrinsic(state, "canon thread.available_parallelism", &|_, _| {
+                CanonicalFunction::ThreadAvailableParallelism { shared } => {
+                    self.print_intrinsic(state, "canon thread.available_parallelism", &|me, _| {
+                        if shared {
+                            me.result.write_str(" shared")?;
+                        }
                         Ok(())
                     })?;
                 }
@@ -1444,11 +1471,7 @@ impl Printer<'_, '_> {
                     }
                 };
                 self.start_group("alias outer ")?;
-                if let Some(name) = outer.name.as_ref() {
-                    name.write(self)?;
-                } else {
-                    write!(self.result, "{count}")?;
-                }
+                self.print_outer_count(states, count)?;
                 self.result.write_str(" ")?;
                 match kind {
                     ComponentOuterAliasKind::CoreModule => {

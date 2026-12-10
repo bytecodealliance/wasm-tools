@@ -1,0 +1,23 @@
+(module
+  (type $t (;0;) (struct))
+  (type (;1;) (func (result anyref)))
+  (type (;2;) (func (result (ref $t))))
+  (type (;3;) (func (result (ref func))))
+  (type (;4;) (func (result externref)))
+  (func (;0;) (type 1) (result anyref)
+    unreachable
+    ref.cast anyref
+  )
+  (func (;1;) (type 2) (result (ref $t))
+    unreachable
+    ref.cast (ref $t)
+  )
+  (func (;2;) (type 3) (result (ref func))
+    unreachable
+    ref.cast (ref func)
+  )
+  (func (;3;) (type 4) (result externref)
+    unreachable
+    ref.cast externref
+  )
+)

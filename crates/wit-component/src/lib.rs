@@ -17,11 +17,11 @@ mod printing;
 mod targets;
 mod validation;
 
-pub use encoding::{ComponentEncoder, LibraryInfo, encode};
+pub use encoding::{ComponentEncoder, Instance, Item, LibraryInfo, MainOrAdapter, encode};
 pub use linking::Linker;
 pub use printing::*;
 pub use targets::*;
-pub use validation::AdapterModuleDidNotExport;
+pub use validation::{AdapterModuleDidNotExport, IndexType};
 pub use wit_parser::decoding::{DecodedWasm, decode, decode_reader};
 
 pub mod metadata;
