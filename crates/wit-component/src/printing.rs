@@ -158,7 +158,7 @@ impl<O: Output> WitPrinter<O> {
         for ((_, name, owner), _) in uses {
             self.output.keyword("use");
             self.output.str(" ");
-            self.print_path_to_package_type(resolve, owner, &name, pkg)?;
+            self.print_path_to_package_type(resolve, owner, &name)?;
             self.output.semicolon();
             self.output.newline();
         }
@@ -343,7 +343,7 @@ impl<O: Output> WitPrinter<O> {
                     // Package-scope types are imported with toplevel `use`.
                     assert_eq!(tys.len(), 1);
                     let (my_name, other_name) = tys[0];
-                    self.print_path_to_package_type(resolve, pkg, other_name, my_pkg)?;
+                    self.print_path_to_package_type(resolve, pkg, other_name)?;
                     if my_name != other_name {
                         self.output.str(" ");
                         self.output.keyword("as");
@@ -675,20 +675,15 @@ impl<O: Output> WitPrinter<O> {
         resolve: &Resolve,
         package: PackageId,
         type_name: &str,
-        cur_pkg: PackageId,
     ) -> Result<()> {
-        if package == cur_pkg {
-            self.print_name_type(type_name, TypeKind::TypeImport);
-        } else {
-            let pkg = &resolve.packages[package].name;
-            self.print_name_type(&pkg.namespace, TypeKind::NamespacePath);
-            self.output.str(":");
-            self.print_name_type(&pkg.name, TypeKind::PackageNamePath);
-            self.output.str("/");
-            self.print_name_type(type_name, TypeKind::TypeImport);
-            if let Some(version) = &pkg.version {
-                self.print_name_type(&format!("@{version}"), TypeKind::VersionPath);
-            }
+        let pkg = &resolve.packages[package].name;
+        self.print_name_type(&pkg.namespace, TypeKind::NamespacePath);
+        self.output.str(":");
+        self.print_name_type(&pkg.name, TypeKind::PackageNamePath);
+        self.output.str("/");
+        self.print_name_type(type_name, TypeKind::TypeImport);
+        if let Some(version) = &pkg.version {
+            self.print_name_type(&format!("@{version}"), TypeKind::VersionPath);
         }
         Ok(())
     }
