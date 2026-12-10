@@ -276,10 +276,8 @@ impl ComponentInfo {
                         }
                     };
                     let id = decoder.register_type_export(&name, export, TypeOwner::None)?;
-                    let prev = fields.types.insert(name, id);
-                    if prev.is_some() {
-                        bail!("duplicate package-scope type export");
-                    }
+                    let prev = fields.types.insert(name.clone(), id);
+                    ensure!(prev.is_none(), "type `{name}` is defined twice");
                 }
                 ComponentEntityType::Type {
                     created: ComponentAnyTypeId::Component(id),
@@ -699,9 +697,7 @@ impl WitPackageDecoder<'_> {
                 } => {
                     let id = self.register_type_export(name.as_str(), ty, TypeOwner::None)?;
                     let prev = fields.types.insert(name.to_string(), id);
-                    if prev.is_some() {
-                        bail!("duplicate package-scope type export `{name}`");
-                    }
+                    ensure!(prev.is_none(), "type `{name}` is defined twice");
                 }
                 _ => bail!("component export `{name}` is not an instance, component, or type"),
             }
@@ -829,7 +825,7 @@ impl WitPackageDecoder<'_> {
                 referenced,
                 created,
             } => (referenced, created),
-            _ => unreachable!(),
+            _ => bail!("type import `{name}` is not a type"),
         };
         let referenced = match referenced {
             ComponentAnyTypeId::Defined(ty) => ty,
@@ -857,7 +853,7 @@ impl WitPackageDecoder<'_> {
                 let types = self.types;
                 self.register_defined(id, &types[referenced])?;
                 let prev = self.type_map.insert(created, id);
-                assert!(prev.is_none());
+                ensure!(prev.is_none(), "type import `{name}` is already mapped");
                 id
             }
 
@@ -2035,13 +2031,7 @@ impl WitPackageDecoder<'_> {
 
         for (name, id) in types {
             let prev = self.resolve.packages[pkg].types.insert(name.clone(), id);
-            if prev.is_some() {
-                bail!(
-                    "cannot represent this component in WIT: type `{name}` is defined more than \
-                     once in package `{}`",
-                    self.resolve.packages[pkg].name
-                );
-            }
+            ensure!(prev.is_none(), "type `{name}` is defined twice");
             self.resolve.types[id].owner = TypeOwner::Package(pkg);
         }
 
