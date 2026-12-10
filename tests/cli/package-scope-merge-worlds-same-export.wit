@@ -1,0 +1,29 @@
+// RUN: component embed --dummy --world w1 % | component embed --world a:b2/w2 % | component wit
+
+// Both worlds export `x`, so the item is merged rather than added and the
+// definition from the first (`into`) world wins: `f` still returns the `u32`
+// record. This is pre-existing behavior for any named type, not specific to
+// package scope.
+package a:b1;
+
+record r {
+  a: u32,
+}
+
+world w1 {
+  export x: interface {
+    f: func() -> r;
+  }
+}
+
+package a:b2 {
+  record r {
+    a: f32,
+  }
+
+  world w2 {
+    export x: interface {
+      f: func() -> r;
+    }
+  }
+}
