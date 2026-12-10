@@ -197,6 +197,10 @@ struct Encoder<'a> {
 
 impl Encoder<'_> {
     fn run(&mut self) -> Result<()> {
+        if !self.resolve.packages[self.package].types.is_empty() {
+            bail!("encoding package-scope types to a WIT package binary is not yet supported");
+        }
+
         // Encode all interfaces as component types and then export them.
         for (name, &id) in self.resolve.packages[self.package].interfaces.iter() {
             let component_ty = self.encode_interface(id)?;
