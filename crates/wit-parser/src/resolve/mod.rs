@@ -3786,6 +3786,9 @@ impl Remap {
                         );
                         assert!(prev.is_none());
                     }
+                    // Foreign package-scope types are matched by
+                    // `process_foreign_types` instead, which walks the
+                    // unresolved type stubs directly.
                     AstItem::Type(_) => {}
                 }
             }
