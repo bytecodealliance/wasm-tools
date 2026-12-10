@@ -1476,7 +1476,8 @@ impl WitPackageDecoder<'_> {
         // An import cannot refer to the alias an export introduces, so a
         // self-describing package binds `eq` to the underlying definition.
         // Remember that definition so the import still resolves to this type.
-        if referenced != created {
+        // Only package-scope types need this, and they have no owner yet.
+        if owner == TypeOwner::None && referenced != created {
             self.type_map.entry(referenced).or_insert(ty);
         }
         Ok(ty)
