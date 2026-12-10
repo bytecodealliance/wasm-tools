@@ -1,7 +1,7 @@
-// FAIL: component embed --dummy --world w % | component wit
+// RUN: component embed --dummy --world w % | component wit
 
-// A world-level function using a package-scope type. This currently fails to
-// round-trip through the component metadata encoding.
+// A world-level function using a package-scope type round-trips through the
+// component metadata encoding.
 package local:demo;
 
 record r {

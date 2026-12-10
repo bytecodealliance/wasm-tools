@@ -1,4 +1,0 @@
-error: decoding custom section component-type
-
-Caused by:
-    0: component export `r` is not an instance or function
