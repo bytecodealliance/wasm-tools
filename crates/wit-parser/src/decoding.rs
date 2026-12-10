@@ -143,27 +143,22 @@ impl ComponentInfo {
     }
 
     fn is_wit_package(&self) -> Option<WitEncodingVersion> {
-        // all wit package exports must be types (component or defined), and
-        // there must be at least one
+        // all wit package exports must be component types, and there must be at
+        // least one
         if self.externs.is_empty() {
             return None;
         }
 
-        if !self.externs.iter().all(|(name, item)| match item {
-            Extern::Export(export) => match export.ty {
-                ComponentEntityType::Type { created, .. } => matches!(
-                    created,
-                    ComponentAnyTypeId::Component(_) | ComponentAnyTypeId::Defined(_)
-                ),
+        if !self.externs.iter().all(|(_, item)| {
+            let export = match item {
+                Extern::Export(e) => e,
+                _ => return false,
+            };
+            match export.ty {
+                ComponentEntityType::Type { created, .. } => {
+                    matches!(created, ComponentAnyTypeId::Component(_))
+                }
                 _ => false,
-            },
-
-            // A package's definitions are all exported, with one exception: a
-            // package-scope type defined in terms of one from another package
-            // has no wrapping component-type to hold the `import` naming where
-            // that definition came from, so the import lands here instead.
-            Extern::Import(import) => {
-                matches!(import.ty, ComponentEntityType::Type { .. }) && is_qualified_name(name)
             }
         }) {
             return None;
@@ -173,13 +168,7 @@ impl ComponentInfo {
         // strings for each component. The v1 format uses "<namespace>:<package>/wit" as the name
         // for the top-level exports, while the v2 format uses the unqualified name of the encoded
         // entity.
-        // Package-scope type imports can precede the first export, so the
-        // encoding version is read from an export rather than `externs[0]`.
-        let (first_export, _) = self
-            .externs
-            .iter()
-            .find(|(_, item)| matches!(item, Extern::Export(_)))?;
-        match crate::parse_component_name(first_export).ok()?.kind() {
+        match crate::parse_component_name(&self.externs[0].0).ok()?.kind() {
             ComponentNameKind::Interface(name) if name.interface().as_str() == "wit" => {
                 Some(WitEncodingVersion::V1)
             }
@@ -223,116 +212,68 @@ impl ComponentInfo {
 
         let mut interfaces = IndexMap::default();
         let mut worlds = IndexMap::default();
-        let mut types = IndexMap::default();
         let mut fields = PackageFields {
             interfaces: &mut interfaces,
             worlds: &mut worlds,
-            types: &mut types,
         };
 
-        for (export_name, item) in self.externs.iter() {
+        for (name, item) in self.externs.iter() {
             let export = match item {
                 Extern::Export(e) => e,
-
-                // An import here either binds one of this package's own
-                // exported types under its fully-qualified name, which is how
-                // the package name of a package without interfaces or worlds
-                // is recovered, or it names a package-scope type from another
-                // package that this package's own definitions depend on.
-                Extern::Import(import) => {
-                    if let Some(owner) =
-                        decoder.match_self_package_type_import(export_name, import, &fields)?
-                    {
-                        if let Some(prev) = pkg_name.as_ref() {
-                            if *prev != owner {
-                                bail!("item defined with mismatched package name")
-                            }
-                        } else {
-                            pkg_name = Some(owner);
-                        }
-                        continue;
-                    }
-                    decoder
-                        .register_package_type_import(export_name, import, None, &mut fields)
-                        .with_context(|| format!("failed to process import `{export_name}`"))?;
-                    continue;
-                }
+                _ => bail!("WIT package import `{name}` is not supported"),
             };
-            match export.ty {
-                ComponentEntityType::Type {
-                    created: ComponentAnyTypeId::Defined(_),
-                    ..
-                } => {
-                    let name = {
-                        let parsed = crate::parse_component_name(export_name)
-                            .with_context(|| format!("invalid export name `{export_name}`"))?;
-                        match parsed.kind() {
-                            ComponentNameKind::Plain(plain) if plain.is_bare() => {
-                                plain.as_str().to_string()
-                            }
-                            _ => bail!(
-                                "package-scope type export `{export_name}` must be a kebab name"
-                            ),
-                        }
-                    };
-                    let id = decoder.register_type_export(&name, export, TypeOwner::None)?;
-                    let prev = fields.types.insert(name.clone(), id);
-                    ensure!(prev.is_none(), "type `{name}` is defined twice");
-                }
+            let component = match export.ty {
                 ComponentEntityType::Type {
                     created: ComponentAnyTypeId::Component(id),
                     ..
-                } => {
-                    let component = &self.types[id];
+                } => &self.types[id],
+                _ => bail!("WIT package export `{name}` is not a component type"),
+            };
 
-                    // The single export of this component will determine if it's a world or an interface:
-                    // worlds export a component, while interfaces export an instance.
-                    if component.exports.len() != 1 {
-                        bail!(
-                            "Expected a single export, but found {} instead",
-                            component.exports.len()
-                        );
-                    }
+            // The single export of this component will determine if it's a world or an interface:
+            // worlds export a component, while interfaces export an instance.
+            if component.exports.len() != 1 {
+                bail!(
+                    "Expected a single export, but found {} instead",
+                    component.exports.len()
+                );
+            }
 
-                    let name = component
-                        .exports
-                        .keys()
-                        .nth(0)
-                        .context("expected an export")?;
+            let name = component
+                .exports
+                .keys()
+                .nth(0)
+                .context("expected an export")?;
 
-                    let item = &component.exports[name];
-                    let name = match item.ty {
-                        ComponentEntityType::Component(_) => {
-                            let package_name =
-                                decoder.decode_world(name.as_str(), item, &mut fields)?;
-                            package_name
-                        }
-                        ComponentEntityType::Instance(_) => {
-                            let package_name = decoder.decode_interface(
-                                name.as_str(),
-                                &component.imports,
-                                item,
-                                &mut fields,
-                            )?;
-                            package_name
-                        }
-                        _ => bail!(
-                            "cannot represent this component in WIT: package export `{name}` is \
-                             not an instance or component"
-                        ),
-                    };
-
-                    if let Some(pkg_name) = pkg_name.as_ref() {
-                        // TODO: when we have fully switched to the v2 format, we should switch to parsing
-                        // multiple wit documents instead of bailing.
-                        if pkg_name != &name {
-                            bail!("item defined with mismatched package name")
-                        }
-                    } else {
-                        pkg_name.replace(name);
-                    }
+            let item = &component.exports[name];
+            let name = match item.ty {
+                ComponentEntityType::Component(_) => {
+                    let package_name = decoder.decode_world(name.as_str(), item, &mut fields)?;
+                    package_name
                 }
-                _ => bail!("WIT package export `{export_name}` is not a component type"),
+                ComponentEntityType::Instance(_) => {
+                    let package_name = decoder.decode_interface(
+                        name.as_str(),
+                        &component.imports,
+                        item,
+                        &mut fields,
+                    )?;
+                    package_name
+                }
+                _ => bail!(
+                    "cannot represent this component in WIT: package export `{name}` is not an \
+                     instance or component"
+                ),
+            };
+
+            if let Some(pkg_name) = pkg_name.as_ref() {
+                // TODO: when we have fully switched to the v2 format, we should switch to parsing
+                // multiple wit documents instead of bailing.
+                if pkg_name != &name {
+                    bail!("item defined with mismatched package name")
+                }
+            } else {
+                pkg_name.replace(name);
             }
         }
 
@@ -342,17 +283,8 @@ impl ComponentInfo {
                 docs: Docs::default(),
                 interfaces,
                 worlds,
-                types,
+                types: Default::default(),
             }
-        } else if !types.is_empty() {
-            // A package encoded with self-describing type imports never lands
-            // here; this is only reachable for binaries produced before those
-            // imports were emitted for packages without interfaces or worlds.
-            bail!(
-                "cannot recover the package name of this WIT package: it contains \
-                 only package-scope types and no fully-qualified names; re-encode \
-                 it with a newer version of wit-component"
-            );
         } else {
             bail!("no exported component type found");
         };
@@ -395,14 +327,13 @@ impl ComponentInfo {
             },
             docs: Default::default(),
             worlds: [(world_name.to_string(), world)].into_iter().collect(),
-            interfaces: Default::default(),
             types: Default::default(),
+            interfaces: Default::default(),
         };
 
         let mut fields = PackageFields {
             worlds: &mut package.worlds,
             interfaces: &mut package.interfaces,
-            types: &mut package.types,
         };
 
         for (name, item) in self.externs.iter() {
@@ -546,7 +477,6 @@ pub fn decode_world(wasm: &[u8]) -> Result<(Resolve, WorldId)> {
     let mut decoder = WitPackageDecoder::new(types);
     let mut interfaces = IndexMap::default();
     let mut worlds = IndexMap::default();
-    let mut pkg_types = IndexMap::default();
     let ty = &types[world];
     if ty.imports.len() != 0 || ty.exports.len() != 1 {
         bail!(
@@ -561,14 +491,13 @@ pub fn decode_world(wasm: &[u8]) -> Result<(Resolve, WorldId)> {
         &mut PackageFields {
             interfaces: &mut interfaces,
             worlds: &mut worlds,
-            types: &mut pkg_types,
         },
     )?;
     let (resolve, pkg) = decoder.finish(Package {
         name,
         interfaces,
         worlds,
-        types: pkg_types,
+        types: Default::default(),
         docs: Default::default(),
     })?;
     // The package decoded here should only have a single world so extract that
@@ -584,7 +513,6 @@ pub fn decode_world(wasm: &[u8]) -> Result<(Resolve, WorldId)> {
 struct PackageFields<'a> {
     interfaces: &'a mut IndexMap<String, InterfaceId>,
     worlds: &'a mut IndexMap<String, WorldId>,
-    types: &'a mut IndexMap<String, TypeId>,
 }
 
 struct WitPackageDecoder<'a> {
@@ -629,6 +557,13 @@ impl WitPackageDecoder<'_> {
             _ => bail!("package `{name}` is not a component type"),
         };
 
+        // Process all imports for this package first, where imports are
+        // importing from remote packages.
+        for (name, item) in ty.imports.iter() {
+            self.register_import(name, item)
+                .with_context(|| format!("failed to process import `{name}`"))?;
+        }
+
         let mut package = Package {
             // The name encoded for packages must be of the form `foo:bar/wit`
             // where "wit" is just a placeholder for now. The package name in
@@ -645,19 +580,10 @@ impl WitPackageDecoder<'_> {
             types: Default::default(),
         };
 
-        let package_name = package.name.clone();
         let mut fields = PackageFields {
             interfaces: &mut package.interfaces,
             worlds: &mut package.worlds,
-            types: &mut package.types,
         };
-
-        // Process all imports for this package first, where imports are
-        // importing from remote packages.
-        for (name, item) in ty.imports.iter() {
-            self.register_component_type_import(name, item, &package_name, &mut fields)
-                .with_context(|| format!("failed to process import `{name}`"))?;
-        }
 
         for (name, ty) in ty.exports.iter() {
             // Everything a package exports is part of that package, so its
@@ -688,18 +614,10 @@ impl WitPackageDecoder<'_> {
                 }
                 ComponentEntityType::Component(idx) => {
                     let ty = &self.types[idx];
-                    self.register_world(name.as_str(), ty, &package_name, &mut fields)
+                    self.register_world(name.as_str(), ty, &mut fields)
                         .with_context(|| format!("failed to process export `{name}`"))?;
                 }
-                ComponentEntityType::Type {
-                    created: ComponentAnyTypeId::Defined(_),
-                    ..
-                } => {
-                    let id = self.register_type_export(name.as_str(), ty, TypeOwner::None)?;
-                    let prev = fields.types.insert(name.to_string(), id);
-                    ensure!(prev.is_none(), "type `{name}` is defined twice");
-                }
-                _ => bail!("component export `{name}` is not an instance, component, or type"),
+                _ => bail!("component export `{name}` is not an instance or component"),
             }
         }
         Ok(package)
@@ -721,165 +639,14 @@ impl WitPackageDecoder<'_> {
             _ => bail!("expected world name to be fully qualified"),
         };
 
-        for (import_name, ty) in imports.iter() {
-            self.register_component_type_import(import_name, ty, &package, fields)
-                .with_context(|| format!("failed to process import `{import_name}`"))?;
+        for (name, ty) in imports.iter() {
+            self.register_import(name, ty)
+                .with_context(|| format!("failed to process import `{name}`"))?;
         }
 
         let _ = self.register_interface(name, item, fields)?;
 
         Ok(package)
-    }
-
-    /// Processes one import of a wrapping component-type, which is either an
-    /// instance for a `use`d interface or a type for a package-scope type.
-    fn register_component_type_import(
-        &mut self,
-        name: &str,
-        item: &ComponentItem,
-        package: &PackageName,
-        fields: &mut PackageFields<'_>,
-    ) -> Result<()> {
-        match item.ty {
-            ComponentEntityType::Type { .. } => {
-                self.register_package_type_import(name, item, Some(package), fields)?;
-            }
-            _ => {
-                self.register_import(name, item)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Registers a dependency on the package-scope type named by `name`, a
-    /// fully-qualified `namespace:package/name`.
-    ///
-    /// Package-scope types are structural, so the importer restates the
-    /// definition and binds it with an `eq` import rather than supplying an
-    /// instance to satisfy it. The restated definition is unified with the type
-    /// already decoded for `package`, when the name belongs to it, or with a
-    /// lazily created type otherwise. `package` is `None` where no local
-    /// definition can be in scope yet, which makes the name necessarily foreign.
-    /// Detects a self-import: a root-level type import bound with `eq` to one
-    /// of this package's own exported types, named by its fully-qualified
-    /// `namespace:package/name`.
-    ///
-    /// Such an import is emitted for packages without interfaces or worlds,
-    /// where it is the only place the package name appears in the binary.
-    /// Returns the package name recovered from the import, or `None` when the
-    /// import is a foreign package-scope dependency instead.
-    fn match_self_package_type_import(
-        &mut self,
-        name: &str,
-        item: &ComponentItem,
-        fields: &PackageFields<'_>,
-    ) -> Result<Option<PackageName>> {
-        let parsed = self.parse_component_name(name)?;
-        let owner_name = match parsed.kind() {
-            ComponentNameKind::Interface(id) => id,
-            _ => return Ok(None),
-        };
-        let type_name = owner_name.interface().to_string();
-
-        let (referenced, created) = match item.ty {
-            ComponentEntityType::Type {
-                referenced,
-                created,
-            } => (referenced, created),
-            _ => return Ok(None),
-        };
-
-        // The import is a self-import only when its `eq` bound resolves to the
-        // same type that this package exported under the import's unqualified
-        // label. A foreign dependency's bound is a restated definition that no
-        // local export refers to, so it never matches.
-        let Some(prev) = find_alias(&self.types, &self.type_map, referenced) else {
-            return Ok(None);
-        };
-        if fields.types.get(&type_name) != Some(&prev) {
-            return Ok(None);
-        }
-
-        let owner = owner_name.to_package_name(item)?;
-        self.type_map.insert(created, prev);
-        Ok(Some(owner))
-    }
-
-    fn register_package_type_import(
-        &mut self,
-        name: &str,
-        item: &ComponentItem,
-        package: Option<&PackageName>,
-        fields: &mut PackageFields<'_>,
-    ) -> Result<TypeId> {
-        let parsed = self.parse_component_name(name)?;
-        let owner_name = match parsed.kind() {
-            ComponentNameKind::Interface(id) => id,
-            _ => bail!("expected type import `{name}` to be fully qualified"),
-        };
-        let owner = owner_name.to_package_name(item)?;
-        let type_name = owner_name.interface().to_string();
-
-        let (referenced, created) = match item.ty {
-            ComponentEntityType::Type {
-                referenced,
-                created,
-            } => (referenced, created),
-            _ => bail!("type import `{name}` is not a type"),
-        };
-        let referenced = match referenced {
-            ComponentAnyTypeId::Defined(ty) => ty,
-            // `resource` is excluded from package scope precisely because its
-            // bound is abstract and so can't be restated like this.
-            _ => bail!("package-scope type `{name}` is not a structural type"),
-        };
-
-        let existing = if package == Some(&owner) {
-            fields.types.get(&type_name).copied()
-        } else {
-            None
-        }
-        .or_else(|| {
-            self.foreign_packages
-                .get(&owner.to_string())
-                .and_then(|pkg| pkg.types.get(&type_name).copied())
-        });
-
-        let id = match existing {
-            Some(id) => {
-                // Walk the restated definition to unify its anonymous inner
-                // types with those of the original definition, the same way the
-                // types of a `use`d interface are unified.
-                let types = self.types;
-                self.register_defined(id, &types[referenced])?;
-                let prev = self.type_map.insert(created, id);
-                ensure!(prev.is_none(), "type import `{name}` is already mapped");
-                id
-            }
-
-            // Nothing has declared this definition yet, so fill it in here.
-            // This is the only view available when a definition is decoded on
-            // its own, such as a `world` out of a `component-type` custom
-            // section, and it leaves the owning package with just the slice of
-            // types this resolve needs.
-            None => {
-                let id = self.register_type_export(&type_name, item, TypeOwner::None)?;
-                let package = self
-                    .foreign_packages
-                    .entry(owner.to_string())
-                    .or_insert_with(|| Package {
-                        name: owner.clone(),
-                        docs: Default::default(),
-                        interfaces: Default::default(),
-                        worlds: Default::default(),
-                        types: Default::default(),
-                    });
-                package.types.insert(type_name, id);
-                id
-            }
-        };
-
-        Ok(id)
     }
 
     fn decode_world<'a>(
@@ -901,7 +668,7 @@ impl WitPackageDecoder<'_> {
             _ => bail!("expected world name to be fully qualified"),
         };
 
-        let _ = self.register_world(name, ty, &package, fields)?;
+        let _ = self.register_world(name, ty, fields)?;
 
         Ok(package)
     }
@@ -1473,13 +1240,6 @@ impl WitPackageDecoder<'_> {
                  re-exported under a new name)"
             );
         }
-        // An import cannot refer to the alias an export introduces, so a
-        // self-describing package binds `eq` to the underlying definition.
-        // Remember that definition so the import still resolves to this type.
-        // Only package-scope types need this, and they have no owner yet.
-        if owner == TypeOwner::None && referenced != created {
-            self.type_map.entry(referenced).or_insert(ty);
-        }
         Ok(ty)
     }
 
@@ -1487,7 +1247,6 @@ impl WitPackageDecoder<'_> {
         &mut self,
         name: &str,
         ty: &ComponentType,
-        package_name: &PackageName,
         package: &mut PackageFields<'a>,
     ) -> Result<WorldId> {
         let name = self
@@ -1509,13 +1268,6 @@ impl WitPackageDecoder<'_> {
             let (name, item) = match item.ty {
                 ComponentEntityType::Instance(_) => {
                     self.decode_world_instance(name, item, package)?
-                }
-                // A fully-qualified name here is a package-scope type the world
-                // depends on, which is not an item of the world itself. A plain
-                // name is a type the world defines.
-                ComponentEntityType::Type { .. } if is_qualified_name(name) => {
-                    self.register_package_type_import(name, item, Some(package_name), package)?;
-                    continue;
                 }
                 ComponentEntityType::Type { .. } => {
                     let ty = self.register_type_export(name.as_str(), item, owner)?;
@@ -1967,7 +1719,7 @@ impl WitPackageDecoder<'_> {
             name,
             interfaces,
             worlds,
-            types,
+            types: _,
             docs,
         } = package;
 
@@ -2028,12 +1780,6 @@ impl WitPackageDecoder<'_> {
                     }
                 }
             }
-        }
-
-        for (name, id) in types {
-            let prev = self.resolve.packages[pkg].types.insert(name.clone(), id);
-            ensure!(prev.is_none(), "type `{name}` is defined twice");
-            self.resolve.types[id].owner = TypeOwner::Package(pkg);
         }
 
         Ok(pkg)
@@ -2417,14 +2163,4 @@ impl InterfaceNameExt for wasmparser::names::InterfaceName<'_> {
             version: self.version(item.version_suffix.as_deref())?,
         })
     }
-}
-
-/// Whether `name` is a fully-qualified `namespace:package/name` rather than a
-/// plain kebab name.
-fn is_qualified_name(name: &str) -> bool {
-    matches!(
-        crate::parse_component_name(name)
-            .map(|n| matches!(n.kind(), ComponentNameKind::Interface(_))),
-        Ok(true)
-    )
 }
