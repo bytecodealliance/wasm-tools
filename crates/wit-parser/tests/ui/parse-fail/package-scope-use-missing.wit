@@ -5,3 +5,9 @@ use local:types/missing;
 interface api {
   f: func();
 }
+
+package local:types {
+  interface api {
+    f: func();
+  }
+}

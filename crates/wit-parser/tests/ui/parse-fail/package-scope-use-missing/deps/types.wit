@@ -1,5 +1,0 @@
-package local:types;
-
-interface api {
-  f: func();
-}

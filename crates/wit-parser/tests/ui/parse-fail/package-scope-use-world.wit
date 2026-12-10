@@ -5,3 +5,9 @@ use local:types/point;
 interface api {
   f: func();
 }
+
+package local:types {
+  world point {
+    import foo: interface {}
+  }
+}

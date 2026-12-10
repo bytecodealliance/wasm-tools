@@ -1,0 +1,16 @@
+package local:consumer;
+
+interface api {
+  use local:types/point.{x};
+  f: func();
+}
+
+package local:types {
+  record point {
+    x: u32,
+    y: u32,
+  }
+
+  interface unused {
+  }
+}
