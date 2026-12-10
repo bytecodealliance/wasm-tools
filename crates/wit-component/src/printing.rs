@@ -78,7 +78,7 @@ impl<O: Output> WitPrinter<O> {
             self.output.indent_start();
         }
 
-        self.print_foreign_package_type_uses(resolve, pkg)?;
+        self.print_foreign_type_uses(resolve, pkg)?;
 
         for id in package.types.values() {
             let ty = &resolve.types[*id];
@@ -119,8 +119,8 @@ impl<O: Output> WitPrinter<O> {
 
     /// Emit toplevel `use ns:pkg/name [as x];` for foreign package-scope types
     /// that this package's types, interfaces, or worlds refer to.
-    fn print_foreign_package_type_uses(&mut self, resolve: &Resolve, pkg: PackageId) -> Result<()> {
-        let mut uses = ForeignPackageTypeUses {
+    fn print_foreign_type_uses(&mut self, resolve: &Resolve, pkg: PackageId) -> Result<()> {
+        let mut uses = ForeignTypeUses {
             resolve,
             pkg,
             seen: HashSet::new(),
@@ -1654,14 +1654,14 @@ impl Display for OutputToString {
 
 /// Collects the foreign package-scope types referred to from within a package,
 /// keyed by (package name, type name, local name).
-struct ForeignPackageTypeUses<'a> {
+struct ForeignTypeUses<'a> {
     resolve: &'a Resolve,
     pkg: PackageId,
     seen: HashSet<TypeId>,
     uses: BTreeSet<(String, String, String, PackageId)>,
 }
 
-impl ForeignPackageTypeUses<'_> {
+impl ForeignTypeUses<'_> {
     fn insert(&mut self, pkg: PackageId, name: &str, local: &str) {
         self.uses.insert((
             self.resolve.packages[pkg].name.to_string(),
@@ -1672,7 +1672,7 @@ impl ForeignPackageTypeUses<'_> {
     }
 }
 
-impl TypeIdVisitor for ForeignPackageTypeUses<'_> {
+impl TypeIdVisitor for ForeignTypeUses<'_> {
     fn before_visit_type_id(&mut self, id: TypeId) -> bool {
         if !self.seen.insert(id) {
             return false;
