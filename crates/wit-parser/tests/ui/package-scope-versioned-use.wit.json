@@ -22,7 +22,9 @@
     },
     {
       "name": "api",
-      "types": {},
+      "types": {
+        "point": 1
+      },
       "functions": {
         "move-to": {
           "name": "move-to",
@@ -30,7 +32,7 @@
           "params": [
             {
               "name": "p",
-              "type": 0
+              "type": 1
             }
           ]
         }
@@ -57,6 +59,15 @@
       },
       "owner": {
         "package": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 1
       }
     }
   ],

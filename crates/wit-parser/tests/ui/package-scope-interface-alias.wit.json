@@ -8,8 +8,11 @@
             "id": 0
           }
         },
+        "point": {
+          "type": 3
+        },
         "wpt": {
-          "type": 2
+          "type": 4
         }
       },
       "exports": {
@@ -18,7 +21,7 @@
             "name": "run",
             "kind": "freestanding",
             "params": [],
-            "result": 2
+            "result": 4
           }
         }
       },
@@ -29,14 +32,15 @@
     {
       "name": "api",
       "types": {
-        "pt": 1
+        "point": 1,
+        "pt": 2
       },
       "functions": {
         "get": {
           "name": "get",
           "kind": "freestanding",
           "params": [],
-          "result": 1
+          "result": 2
         }
       },
       "package": 0
@@ -64,7 +68,7 @@
       }
     },
     {
-      "name": "pt",
+      "name": "point",
       "kind": {
         "type": 0
       },
@@ -73,9 +77,27 @@
       }
     },
     {
-      "name": "wpt",
+      "name": "pt",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "point",
       "kind": {
         "type": 0
+      },
+      "owner": {
+        "world": 0
+      }
+    },
+    {
+      "name": "wpt",
+      "kind": {
+        "type": 3
       },
       "owner": {
         "world": 0

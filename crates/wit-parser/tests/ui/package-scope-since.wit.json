@@ -16,7 +16,10 @@
   "interfaces": [
     {
       "name": "api",
-      "types": {},
+      "types": {
+        "kept": 2,
+        "also-kept": 3
+      },
       "functions": {
         "f": {
           "name": "f",
@@ -24,7 +27,7 @@
           "params": [
             {
               "name": "k",
-              "type": 0
+              "type": 2
             }
           ]
         },
@@ -34,7 +37,7 @@
           "params": [
             {
               "name": "a",
-              "type": 1
+              "type": 3
             }
           ]
         }
@@ -78,6 +81,34 @@
       },
       "owner": {
         "package": 0
+      },
+      "stability": {
+        "stable": {
+          "since": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "kept",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 0
+      },
+      "stability": {
+        "stable": {
+          "since": "0.2.0"
+        }
+      }
+    },
+    {
+      "name": "also-kept",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 0
       },
       "stability": {
         "stable": {

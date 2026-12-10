@@ -16,7 +16,9 @@
   "interfaces": [
     {
       "name": "api",
-      "types": {},
+      "types": {
+        "old": 1
+      },
       "functions": {
         "f": {
           "name": "f",
@@ -24,7 +26,7 @@
           "params": [
             {
               "name": "o",
-              "type": 0
+              "type": 1
             }
           ]
         }
@@ -47,6 +49,21 @@
       },
       "owner": {
         "package": 0
+      },
+      "stability": {
+        "stable": {
+          "since": "0.1.0",
+          "deprecated": "0.9.0"
+        }
+      }
+    },
+    {
+      "name": "old",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 0
       },
       "stability": {
         "stable": {

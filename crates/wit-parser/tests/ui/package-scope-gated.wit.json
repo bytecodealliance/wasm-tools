@@ -16,7 +16,10 @@
   "interfaces": [
     {
       "name": "api",
-      "types": {},
+      "types": {
+        "point": 2,
+        "kept": 3
+      },
       "functions": {
         "move-to": {
           "name": "move-to",
@@ -24,7 +27,7 @@
           "params": [
             {
               "name": "p",
-              "type": 1
+              "type": 2
             }
           ]
         },
@@ -34,7 +37,7 @@
           "params": [
             {
               "name": "k",
-              "type": 0
+              "type": 3
             }
           ]
         }
@@ -82,6 +85,29 @@
       },
       "owner": {
         "package": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "kept",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 0
+      },
+      "stability": {
+        "unstable": {
+          "feature": "active"
+        }
       }
     }
   ],

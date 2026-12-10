@@ -16,13 +16,15 @@
   "interfaces": [
     {
       "name": "api",
-      "types": {},
+      "types": {
+        "a": 3
+      },
       "functions": {
         "make": {
           "name": "make",
           "kind": "freestanding",
           "params": [],
-          "result": 2
+          "result": 3
         }
       },
       "package": 0
@@ -54,6 +56,15 @@
       },
       "owner": {
         "package": 0
+      }
+    },
+    {
+      "name": "a",
+      "kind": {
+        "type": 2
+      },
+      "owner": {
+        "interface": 0
       }
     }
   ],

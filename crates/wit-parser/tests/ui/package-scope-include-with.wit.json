@@ -3,6 +3,9 @@
     {
       "name": "base",
       "imports": {
+        "point": {
+          "type": 1
+        },
         "move-to": {
           "function": {
             "name": "move-to",
@@ -10,7 +13,7 @@
             "params": [
               {
                 "name": "p",
-                "type": 0
+                "type": 1
               }
             ]
           }
@@ -22,6 +25,9 @@
     {
       "name": "w",
       "imports": {
+        "point": {
+          "type": 2
+        },
         "place": {
           "function": {
             "name": "place",
@@ -29,7 +35,7 @@
             "params": [
               {
                 "name": "p",
-                "type": 0
+                "type": 2
               }
             ]
           }
@@ -41,7 +47,7 @@
             "name": "trail",
             "kind": "freestanding",
             "params": [],
-            "result": 1
+            "result": 3
           }
         }
       },
@@ -71,9 +77,27 @@
       }
     },
     {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "world": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "world": 1
+      }
+    },
+    {
       "name": null,
       "kind": {
-        "list": 0
+        "list": 2
       },
       "owner": null
     }

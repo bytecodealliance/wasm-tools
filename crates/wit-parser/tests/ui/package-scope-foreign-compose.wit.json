@@ -22,7 +22,9 @@
     },
     {
       "name": "api",
-      "types": {},
+      "types": {
+        "bin": 2
+      },
       "functions": {
         "wrap": {
           "name": "wrap",
@@ -30,7 +32,7 @@
           "params": [
             {
               "name": "b",
-              "type": 1
+              "type": 2
             }
           ]
         }
@@ -73,6 +75,15 @@
       },
       "owner": {
         "package": 1
+      }
+    },
+    {
+      "name": "bin",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 1
       }
     }
   ],

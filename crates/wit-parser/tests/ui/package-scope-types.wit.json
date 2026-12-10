@@ -22,7 +22,13 @@
   "interfaces": [
     {
       "name": "api",
-      "types": {},
+      "types": {
+        "point": 5,
+        "direction": 6,
+        "path": 7,
+        "shape": 8,
+        "style": 9
+      },
       "functions": {
         "move-to": {
           "name": "move-to",
@@ -30,7 +36,7 @@
           "params": [
             {
               "name": "p",
-              "type": 0
+              "type": 5
             }
           ]
         },
@@ -38,13 +44,13 @@
           "name": "heading",
           "kind": "freestanding",
           "params": [],
-          "result": 3
+          "result": 6
         },
         "trail": {
           "name": "trail",
           "kind": "freestanding",
           "params": [],
-          "result": 4
+          "result": 7
         },
         "draw": {
           "name": "draw",
@@ -52,11 +58,11 @@
           "params": [
             {
               "name": "s",
-              "type": 1
+              "type": 8
             },
             {
               "name": "style",
-              "type": 2
+              "type": 9
             }
           ]
         }
@@ -65,7 +71,9 @@
     },
     {
       "name": null,
-      "types": {},
+      "types": {
+        "point": 10
+      },
       "functions": {
         "place": {
           "name": "place",
@@ -73,7 +81,7 @@
           "params": [
             {
               "name": "p",
-              "type": 0
+              "type": 10
             }
           ]
         }
@@ -171,6 +179,60 @@
       },
       "owner": {
         "package": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "direction",
+      "kind": {
+        "type": 3
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "path",
+      "kind": {
+        "type": 4
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "shape",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "style",
+      "kind": {
+        "type": 2
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 1
       }
     }
   ],

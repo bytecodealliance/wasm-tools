@@ -1982,10 +1982,15 @@ impl Resolve {
         // imported into this world.
         let ty = &self.types[ty];
         if let TypeDefKind::Type(Type::Id(other)) = ty.kind {
-            if let TypeOwner::Interface(id) = self.types[other].owner {
-                let key = WorldKey::Interface(id);
-                assert!(world.imports.contains_key(&key));
-                return;
+            match self.types[other].owner {
+                TypeOwner::Interface(id) => {
+                    let key = WorldKey::Interface(id);
+                    assert!(world.imports.contains_key(&key));
+                    return;
+                }
+                // Package-scope types are visible without being imported.
+                TypeOwner::Package(_) => return,
+                TypeOwner::World(_) | TypeOwner::None => {}
             }
         }
 
@@ -1996,11 +2001,6 @@ impl Resolve {
         visitor.visit_type_def(self, ty);
         for ty in visitor.1 {
             let ty = &self.types[ty];
-            // Package-scope types are visible without being imported into the
-            // world (they are not world-owned names).
-            if matches!(ty.owner, TypeOwner::Package(_)) {
-                continue;
-            }
             let Some(name) = ty.name.clone() else {
                 continue;
             };
@@ -3491,6 +3491,18 @@ pub struct Remap {
     type_has_borrow: Vec<Option<bool>>,
 }
 
+/// Returns the target of `id` if it's an alias of a package-scope type.
+fn package_type_alias(resolve: &Resolve, id: TypeId) -> Option<TypeId> {
+    match resolve.types[id].kind {
+        TypeDefKind::Type(Type::Id(other))
+            if matches!(resolve.types[other].owner, TypeOwner::Package(_)) =>
+        {
+            Some(other)
+        }
+        _ => None,
+    }
+}
+
 /// Returns whether anything within `unresolved` refers to the foreign interface
 /// stub `id`.
 fn foreign_interface_is_used(unresolved: &UnresolvedPackage, id: InterfaceId) -> bool {
@@ -4273,6 +4285,9 @@ impl Remap {
             // Update the `id` eagerly here so `item.stability(..)` below
             // works.
             if let WorldItem::Type { id, .. } = &mut item {
+                if self.types[id.index()].is_none() {
+                    continue;
+                }
                 *id = self.map_type(*id, span)?;
             }
             let stability = item.stability(resolve);
@@ -4514,8 +4529,24 @@ impl Remap {
                 // the function's own original name needs to be updated, so
                 // reflect the change not only in the world key but additionally
                 // in the function itself.
-                let mut new_item = item.1.clone();
                 let key = WorldKey::Name(n.clone());
+
+                // Two includes may import the same package-scope type under
+                // the same name, which isn't a conflict.
+                if let WorldItem::Type { id, .. } = item.1 {
+                    let target = package_type_alias(cloner.resolve, *id);
+                    let prev = get_items(cloner.resolve).get(&key).cloned();
+                    if let (Some(target), Some(WorldItem::Type { id: prev_id, .. })) =
+                        (target, prev)
+                    {
+                        if package_type_alias(cloner.resolve, prev_id) == Some(target) {
+                            cloner.maps.types.insert(*id, prev_id);
+                            return Ok(());
+                        }
+                    }
+                }
+
+                let mut new_item = item.1.clone();
                 cloner.world_item(&key, &mut new_item);
                 match &mut new_item {
                     WorldItem::Function(f) => f.name = n.clone(),

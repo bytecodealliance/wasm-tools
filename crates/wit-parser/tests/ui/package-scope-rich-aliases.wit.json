@@ -16,13 +16,19 @@
   "interfaces": [
     {
       "name": "api",
-      "types": {},
+      "types": {
+        "maybe": 6,
+        "either": 7,
+        "pipe": 8,
+        "job": 9,
+        "table": 10
+      },
       "functions": {
         "f": {
           "name": "f",
           "kind": "freestanding",
           "params": [],
-          "result": 6
+          "result": 11
         }
       },
       "package": 0
@@ -95,15 +101,60 @@
       }
     },
     {
+      "name": "maybe",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "either",
+      "kind": {
+        "type": 2
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "pipe",
+      "kind": {
+        "type": 3
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "job",
+      "kind": {
+        "type": 4
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "table",
+      "kind": {
+        "type": 5
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
       "name": null,
       "kind": {
         "tuple": {
           "types": [
-            1,
-            2,
-            3,
-            4,
-            5
+            6,
+            7,
+            8,
+            9,
+            10
           ]
         }
       },

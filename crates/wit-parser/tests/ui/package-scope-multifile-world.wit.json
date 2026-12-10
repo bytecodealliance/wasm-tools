@@ -3,6 +3,9 @@
     {
       "name": "w",
       "imports": {
+        "point": {
+          "type": 1
+        },
         "place": {
           "function": {
             "name": "place",
@@ -10,7 +13,7 @@
             "params": [
               {
                 "name": "p",
-                "type": 0
+                "type": 1
               }
             ]
           }
@@ -22,7 +25,7 @@
             "name": "trail",
             "kind": "freestanding",
             "params": [],
-            "result": 1
+            "result": 2
           }
         }
       },
@@ -52,9 +55,18 @@
       }
     },
     {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "world": 0
+      }
+    },
+    {
       "name": null,
       "kind": {
-        "list": 0
+        "list": 1
       },
       "owner": null
     }

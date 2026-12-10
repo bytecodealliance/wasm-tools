@@ -234,12 +234,14 @@ impl<'a> Resolver<'a> {
         for name in type_order {
             let (def, i) = type_name_to_ast[name];
             self.cur_ast_index = i;
-            self.resolve_types(owner, slice::from_ref(def).iter().map(TypeItem::Def))?;
-            let item = match self.type_lookup.pop() {
-                Some((_, (TypeOrItem::Type(id), _))) => AstItem::Type(id),
+            let mut refs = Vec::new();
+            collect_typedef_refs(def, &mut refs);
+            self.resolve_types(owner, slice::from_ref(def).iter().map(TypeItem::Def), &refs)?;
+            let item = match self.type_lookup.get(name) {
+                Some((TypeOrItem::Type(id), _)) => AstItem::Type(*id),
                 _ => unreachable!(),
             };
-            assert!(self.type_lookup.is_empty());
+            self.type_lookup.clear();
             self.ast_items[i].insert(name, item);
             self.package_items.insert(name, item);
             for (j, alias) in uses_by_target.get(name).into_iter().flatten() {
@@ -423,36 +425,16 @@ impl<'a> Resolver<'a> {
                 ast::AstItem::Type(t) => collect_typedef_refs(t, &mut refs),
                 ast::AstItem::Interface(i) => collect_interface_refs(&i.items, &mut refs),
                 ast::AstItem::World(w) => {
-                    // World-level types and uses shadow file-level names.
-                    let mut world_refs = Vec::new();
-                    let mut locals = HashSet::new();
+                    collect_world_refs(&w.items, &mut refs);
                     for item in w.items.iter() {
-                        match item {
-                            ast::WorldItem::Use(u) => {
-                                locals.extend(
-                                    u.names
-                                        .iter()
-                                        .map(|n| n.as_.as_ref().unwrap_or(&n.name).name),
-                                );
+                        if let ast::WorldItem::Import(ast::Import { kind, .. })
+                        | ast::WorldItem::Export(ast::Export { kind, .. }) = item
+                        {
+                            if let ast::ExternKind::Interface(_, items) = kind {
+                                collect_interface_refs(items, &mut refs);
                             }
-                            ast::WorldItem::Type(t) => {
-                                locals.insert(t.name.name);
-                                collect_typedef_refs(t, &mut world_refs);
-                            }
-                            ast::WorldItem::Import(ast::Import { kind, .. })
-                            | ast::WorldItem::Export(ast::Export { kind, .. }) => match kind {
-                                ast::ExternKind::Interface(_, items) => {
-                                    collect_interface_refs(items, &mut refs)
-                                }
-                                ast::ExternKind::Func(_, func) => {
-                                    collect_func_refs(func, &mut world_refs)
-                                }
-                                ast::ExternKind::Path(_) | ast::ExternKind::NamedPath(..) => {}
-                            },
-                            ast::WorldItem::Include(_) => {}
                         }
                     }
-                    refs.extend(world_refs.into_iter().filter(|r| !locals.contains(r.name)));
                 }
                 ast::AstItem::Use(_) | ast::AstItem::Package(_) => {}
             }
@@ -810,6 +792,8 @@ impl<'a> Resolver<'a> {
         let stability = self.stability(&world.attributes)?;
         self.worlds[world_id].stability = stability;
 
+        let mut refs = Vec::new();
+        collect_world_refs(&world.items, &mut refs);
         self.resolve_types(
             TypeOwner::World(world_id),
             world.items.iter().filter_map(|i| match i {
@@ -819,6 +803,7 @@ impl<'a> Resolver<'a> {
                 // should be handled in `wit-parser::resolve`
                 ast::WorldItem::Include(_) => None,
             }),
+            &refs,
         )?;
 
         // resolve include items
@@ -1042,6 +1027,8 @@ impl<'a> Resolver<'a> {
         let stability = self.stability(attrs)?;
         self.interfaces[interface_id].stability = stability;
 
+        let mut refs = Vec::new();
+        collect_interface_refs(fields, &mut refs);
         self.resolve_types(
             TypeOwner::Interface(interface_id),
             fields.iter().filter_map(|i| match i {
@@ -1049,6 +1036,7 @@ impl<'a> Resolver<'a> {
                 ast::InterfaceItem::TypeDef(t) => Some(TypeItem::Def(t)),
                 ast::InterfaceItem::Func(_) => None,
             }),
+            &refs,
         )?;
 
         // All names in an interface must be strongly unique.
@@ -1073,7 +1061,7 @@ impl<'a> Resolver<'a> {
             match field {
                 ast::InterfaceItem::Func(f) => {
                     // A function may not shadow a package-scope type.
-                    if let Some(AstItem::Type(_)) = self.package_items.get(f.name.name) {
+                    if self.package_type(f.name.name).is_some() {
                         return Err(ParseError::new_syntax(
                             f.name.span,
                             format!(
@@ -1134,6 +1122,7 @@ impl<'a> Resolver<'a> {
         &mut self,
         owner: TypeOwner,
         fields: impl Iterator<Item = TypeItem<'a, 'b>> + Clone,
+        refs: &[ast::Id<'a>],
     ) -> ParseResult<()>
     where
         'a: 'b,
@@ -1180,23 +1169,31 @@ impl<'a> Resolver<'a> {
             }
         }
 
-        // Package-scope and file-level type aliases are visible without being
-        // in `type_lookup`. Add phantom entries so toposort does not fail when
-        // local defs reference them.
-        let mut phantoms = Vec::new();
-        for deps in type_deps.values() {
-            for dep in deps {
-                if type_deps.contains_key(dep.name) {
-                    continue;
-                }
-                if self.package_type(dep.name).is_some() {
-                    phantoms.push(dep.name);
-                }
+        // Package-scope types referred to by name, and not shadowed by a local
+        // definition or `use`, are modeled as aliases just like a `use`. Within
+        // the package scope itself they're referred to directly.
+        for r in refs {
+            if type_deps.contains_key(r.name) {
+                continue;
             }
-        }
-        for name in phantoms {
-            type_deps.insert(name, Vec::new());
-            type_defs.insert(name, None);
+            let Some(id) = self.package_type(r.name) else {
+                continue;
+            };
+            let id = match owner {
+                TypeOwner::Package(_) => id,
+                _ => self.types.alloc(TypeDef {
+                    docs: Docs::default(),
+                    stability: self.types[id].stability.clone(),
+                    kind: TypeDefKind::Type(Type::Id(id)),
+                    name: Some(r.name.to_string()),
+                    owner,
+                    span: r.span,
+                    external_id: None,
+                }),
+            };
+            self.define_interface_name(r, TypeOrItem::Type(id))?;
+            type_deps.insert(r.name, Vec::new());
+            type_defs.insert(r.name, None);
         }
 
         let order = toposort("type", &type_deps).map_err(attach_old_float_type_context)?;
@@ -1679,9 +1676,6 @@ impl<'a> Resolver<'a> {
                 ));
             }
             None => {
-                if let Some(id) = self.package_type(name.name) {
-                    return Ok(id);
-                }
                 return Err(ParseError::from(ParseErrorKind::ItemNotFound {
                     span: name.span,
                     name: name.name.to_string(),
@@ -2340,6 +2334,38 @@ fn collect_interface_refs<'a>(items: &[ast::InterfaceItem<'a>], refs: &mut Vec<a
         }
     }
     refs.extend(iface_refs.into_iter().filter(|r| !locals.contains(r.name)));
+}
+
+/// Collects the names referred to as types by the world-level items of a world
+/// which aren't defined or imported by the world itself.
+fn collect_world_refs<'a>(items: &[ast::WorldItem<'a>], refs: &mut Vec<ast::Id<'a>>) {
+    let mut world_refs = Vec::new();
+    let mut locals = HashSet::new();
+    for item in items {
+        match item {
+            ast::WorldItem::Use(u) => {
+                locals.extend(
+                    u.names
+                        .iter()
+                        .map(|n| n.as_.as_ref().unwrap_or(&n.name).name),
+                );
+            }
+            ast::WorldItem::Type(t) => {
+                locals.insert(t.name.name);
+                collect_typedef_refs(t, &mut world_refs);
+            }
+            ast::WorldItem::Import(ast::Import {
+                kind: ast::ExternKind::Func(_, func),
+                ..
+            })
+            | ast::WorldItem::Export(ast::Export {
+                kind: ast::ExternKind::Func(_, func),
+                ..
+            }) => collect_func_refs(func, &mut world_refs),
+            ast::WorldItem::Import(_) | ast::WorldItem::Export(_) | ast::WorldItem::Include(_) => {}
+        }
+    }
+    refs.extend(world_refs.into_iter().filter(|r| !locals.contains(r.name)));
 }
 
 fn collect_typedef_refs<'a>(def: &ast::TypeDef<'a>, refs: &mut Vec<ast::Id<'a>>) {
