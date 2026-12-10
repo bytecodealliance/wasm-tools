@@ -134,7 +134,13 @@ pub struct Package {
     ///
     /// These share the same top-level name space as [`Self::interfaces`] and
     /// [`Self::worlds`].
-    #[cfg_attr(feature = "serde", serde(serialize_with = "serialize_id_map"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(
+            serialize_with = "serialize_id_map",
+            skip_serializing_if = "IndexMap::is_empty"
+        )
+    )]
     pub types: IndexMap<String, TypeId>,
 }
 

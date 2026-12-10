@@ -134,32 +134,28 @@
       "interfaces": {
         "i2": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:dep1",
       "interfaces": {
         "i1": 1
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:nest",
       "interfaces": {
         "nesty": 2
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:root",
       "interfaces": {
         "i0": 3
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

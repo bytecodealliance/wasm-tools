@@ -6,8 +6,7 @@
     {
       "name": "foo:empty",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

@@ -6,62 +6,52 @@
     {
       "name": "a:b@1.0.0-11-a",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@1.0.0-11ab",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@1.0.0-a1.1-a",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@1.0.0",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@1.0.1-1+1",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@1.0.1--",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@1.0.1-1a+1a",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@1.0.1-a+a",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@1.0.1",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:root",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

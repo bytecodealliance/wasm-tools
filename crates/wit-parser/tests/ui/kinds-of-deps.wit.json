@@ -61,40 +61,35 @@
       "interfaces": {
         "d": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "e:e",
       "interfaces": {
         "e": 1
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "b:b",
       "interfaces": {
         "b": 2
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "c:c",
       "interfaces": {
         "c": 3
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:a",
       "interfaces": {},
       "worlds": {
         "a": 0
-      },
-      "types": {}
+      }
     }
   ]
 }

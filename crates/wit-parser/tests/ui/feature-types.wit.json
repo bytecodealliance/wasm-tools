@@ -60,8 +60,7 @@
       "interfaces": {
         "foo": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

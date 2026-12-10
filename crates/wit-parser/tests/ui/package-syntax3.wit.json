@@ -6,8 +6,7 @@
     {
       "name": "foo:bar",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

@@ -73,22 +73,19 @@
       "interfaces": {
         "i1": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "bar:name",
       "interfaces": {},
       "worlds": {
         "w1": 0
-      },
-      "types": {}
+      }
     },
     {
       "name": "foo:root",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

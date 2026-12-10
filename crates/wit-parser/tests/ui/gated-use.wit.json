@@ -21,16 +21,14 @@
       "interfaces": {
         "stable": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "wasmtime:test",
       "interfaces": {
         "types": 1
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

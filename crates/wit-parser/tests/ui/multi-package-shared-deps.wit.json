@@ -223,16 +223,14 @@
       "interfaces": {
         "types": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:dep2",
       "interfaces": {
         "types": 1
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:bar",
@@ -241,8 +239,7 @@
       },
       "worlds": {
         "w-bar": 0
-      },
-      "types": {}
+      }
     },
     {
       "name": "foo:qux",
@@ -251,16 +248,14 @@
       },
       "worlds": {
         "w-qux": 1
-      },
-      "types": {}
+      }
     },
     {
       "name": "foo:root",
       "interfaces": {
         "root": 4
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

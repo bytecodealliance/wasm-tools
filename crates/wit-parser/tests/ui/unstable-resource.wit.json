@@ -31,16 +31,14 @@
       "interfaces": {
         "error": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b@0.1.0",
       "interfaces": {
         "foo": 1
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

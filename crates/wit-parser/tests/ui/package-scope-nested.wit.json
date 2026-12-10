@@ -70,8 +70,7 @@
     {
       "name": "local:root",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

@@ -71,24 +71,21 @@
       "interfaces": {
         "foo": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:a@2.0.0",
       "interfaces": {
         "foo": 1
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:versions",
       "interfaces": {
         "foo": 2
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

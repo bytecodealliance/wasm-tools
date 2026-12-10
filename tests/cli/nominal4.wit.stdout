@@ -92,8 +92,7 @@
       "interfaces": {
         "x": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "a:b",
@@ -103,8 +102,7 @@
       "interfaces": {},
       "worlds": {
         "foo": 0
-      },
-      "types": {}
+      }
     }
   ]
 }

@@ -78,14 +78,12 @@
       },
       "worlds": {
         "w": 0
-      },
-      "types": {}
+      }
     },
     {
       "name": "local:root",
       "interfaces": {},
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

@@ -54,16 +54,14 @@
       "interfaces": {
         "foo": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:bar",
       "interfaces": {
         "foo": 1
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

@@ -162,8 +162,7 @@
         "use-multiple": 5,
         "trailing-comma": 6
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

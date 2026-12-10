@@ -28,16 +28,14 @@
       "interfaces": {
         "types": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:foo",
       "interfaces": {},
       "worlds": {
         "foo": 0
-      },
-      "types": {}
+      }
     }
   ]
 }

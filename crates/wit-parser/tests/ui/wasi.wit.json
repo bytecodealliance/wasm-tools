@@ -533,8 +533,7 @@
       "interfaces": {
         "wasi": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     }
   ]
 }

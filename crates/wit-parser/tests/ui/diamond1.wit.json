@@ -39,24 +39,21 @@
       "interfaces": {
         "types": 0
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:dep2",
       "interfaces": {
         "types": 1
       },
-      "worlds": {},
-      "types": {}
+      "worlds": {}
     },
     {
       "name": "foo:foo",
       "interfaces": {},
       "worlds": {
         "foo": 0
-      },
-      "types": {}
+      }
     }
   ]
 }
