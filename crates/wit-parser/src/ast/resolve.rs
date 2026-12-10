@@ -6,7 +6,7 @@ use crate::*;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use alloc::{format, vec};
-use core::mem;
+use core::{mem, slice};
 use wasmparser::names::{ComponentName, ComponentNameKind, KebabStr};
 
 #[derive(Default)]
@@ -38,22 +38,9 @@ pub struct Resolver<'a> {
     /// handling things like `use` at the top level.
     ast_items: Vec<IndexMap<&'a str, AstItem>>,
 
-    /// Per-file aliases from toplevel `use` that resolve (or may resolve) to
-    /// package-scope types.
-    ast_type_items: Vec<IndexMap<&'a str, TypeId>>,
-
     /// A map for the entire package being created of all names defined within,
     /// along with the ID they're mapping to.
     package_items: IndexMap<&'a str, AstItem>,
-
-    /// Package-scope types keyed by name. Owners are [`TypeOwner::None`] until
-    /// merge into a [`Resolve`].
-    package_types: IndexMap<&'a str, TypeId>,
-
-    /// Names of package-scope types discovered before they are allocated.
-    /// Used so top-level `use` of those names can be deferred until after
-    /// `resolve_package_types`.
-    pending_package_type_names: HashSet<&'a str>,
 
     /// A per-interface map of name to item-in-the-interface. This is the same
     /// length as `self.types` and is pushed to whenever `self.types` is pushed
@@ -188,18 +175,14 @@ impl<'a> Resolver<'a> {
         // all interfaces in the package to visit.
         let decl_lists = mem::take(&mut self.decl_lists);
         self.populate_foreign_deps(&decl_lists)?;
-        let (iface_order, world_order, mut ids) = self.populate_ast_items(&decl_lists)?;
-        // File namespaces for interfaces/worlds must exist before foreign type
-        // stubs are created (resolve_ast_item_path). Package-scope types are
-        // registered afterwards so Unknown stubs stay a prefix of the arena.
-        self.finish_ast_items(&decl_lists, &ids)?;
+        let (type_order, iface_order, world_order) = self.populate_ast_items(&decl_lists)?;
         self.populate_foreign_types(&decl_lists)?;
-        self.resolve_package_types(&decl_lists, &mut ids)?;
-        self.register_package_types_in_ns(&decl_lists, &ids)?;
 
-        // Use the topological ordering of all interfaces to resolve all
-        // interfaces in-order. Note that a reverse-mapping from ID to AST is
-        // generated here to assist with this.
+        // Use the topological ordering of all items to resolve them in-order.
+        // Note that a reverse-mapping from ID to AST is generated here to
+        // assist with this.
+        let mut type_name_to_ast = IndexMap::default();
+        let mut uses_by_target = HashMap::<&str, Vec<(usize, &str)>>::new();
         let mut iface_id_to_ast = IndexMap::default();
         let mut world_id_to_ast = IndexMap::default();
         for (i, decl_list) in decl_lists.iter().enumerate() {
@@ -219,9 +202,48 @@ impl<'a> Resolver<'a> {
                         };
                         world_id_to_ast.insert(id, (world, i));
                     }
-                    ast::AstItem::Use(_) | ast::AstItem::Type(_) => {}
+                    ast::AstItem::Type(ty) => {
+                        type_name_to_ast.insert(ty.name.name, (ty, i));
+                    }
+                    ast::AstItem::Use(u) => {
+                        let target = match &u.item {
+                            ast::UsePath::Id(id) => id,
+                            ast::UsePath::Package { id, name: target }
+                                if id.package_name() == name =>
+                            {
+                                target
+                            }
+                            ast::UsePath::Package { .. } => continue,
+                        };
+                        let alias = u.as_.as_ref().unwrap_or(u.item.name());
+                        uses_by_target
+                            .entry(target.name)
+                            .or_default()
+                            .push((i, alias.name));
+                    }
                     ast::AstItem::Package(_) => unreachable!(),
                 }
+            }
+        }
+
+        // Package types only depend on other package types, so they're all
+        // resolved first. Their ids are allocated here, after all foreign
+        // types, and their owner is a placeholder until `Resolve::push`
+        // assigns the real package id.
+        let owner = TypeOwner::Package(Arena::<Package>::new().next_id());
+        for name in type_order {
+            let (def, i) = type_name_to_ast[name];
+            self.cur_ast_index = i;
+            self.resolve_types(owner, slice::from_ref(def).iter().map(TypeItem::Def))?;
+            let item = match self.type_lookup.pop() {
+                Some((_, (TypeOrItem::Type(id), _))) => AstItem::Type(id),
+                _ => unreachable!(),
+            };
+            assert!(self.type_lookup.is_empty());
+            self.ast_items[i].insert(name, item);
+            self.package_items.insert(name, item);
+            for (j, alias) in uses_by_target.get(name).into_iter().flatten() {
+                self.ast_items[*j].insert(alias, item);
             }
         }
 
@@ -245,11 +267,6 @@ impl<'a> Resolver<'a> {
             worlds: mem::take(&mut self.worlds),
             types: mem::take(&mut self.types),
             interfaces: mem::take(&mut self.interfaces),
-            package_types: self
-                .package_types
-                .iter()
-                .map(|(name, id)| (name.to_string(), *id))
-                .collect(),
             foreign_deps: self
                 .foreign_deps
                 .iter()
@@ -487,77 +504,52 @@ impl<'a> Resolver<'a> {
     /// This method will create a `World` and an `Interface` for all items
     /// present in the specified set of ASTs. Additionally maps for each AST are
     /// generated for resolving use-paths later on.
+    ///
+    /// Package-level types are ordered here too, but their ids are allocated
+    /// when they're resolved, so they're added to the maps at that point.
     fn populate_ast_items(
         &mut self,
         decl_lists: &[ast::DeclList<'a>],
-    ) -> ParseResult<(Vec<InterfaceId>, Vec<WorldId>, IndexMap<&'a str, AstItem>)> {
+    ) -> ParseResult<(Vec<&'a str>, Vec<InterfaceId>, Vec<WorldId>)> {
         let mut package_items = IndexMap::default();
 
-        // Validate that all worlds and interfaces have unique names within this
-        // package across all ASTs which make up the package.
+        // Validate that all worlds, interfaces, and types have unique names
+        // within this package across all ASTs which make up the package.
         let mut names = HashMap::new();
         let mut decl_list_namespaces = Vec::new();
         let mut order = IndexMap::default();
         for decl_list in decl_lists {
             let mut decl_list_ns = IndexMap::default();
             for item in decl_list.items.iter() {
-                match item {
-                    ast::AstItem::Interface(i) => {
-                        if package_items.insert(i.name.name, i.name.span).is_some() {
-                            return Err(ParseError::new_syntax(
-                                i.name.span,
-                                format!("duplicate item named `{}`", i.name.name),
-                            ));
-                        }
-                        let prev = decl_list_ns.insert(i.name.name, ());
-                        assert!(prev.is_none());
-                        let prev = order.insert(i.name.name, Vec::new());
-                        assert!(prev.is_none());
-                        let prev = names.insert(i.name.name, item);
-                        assert!(prev.is_none());
-                    }
-                    ast::AstItem::World(w) => {
-                        if package_items.insert(w.name.name, w.name.span).is_some() {
-                            return Err(ParseError::new_syntax(
-                                w.name.span,
-                                format!("duplicate item named `{}`", w.name.name),
-                            ));
-                        }
-                        let prev = decl_list_ns.insert(w.name.name, ());
-                        assert!(prev.is_none());
-                        let prev = order.insert(w.name.name, Vec::new());
-                        assert!(prev.is_none());
-                        let prev = names.insert(w.name.name, item);
-                        assert!(prev.is_none());
-                    }
-                    ast::AstItem::Type(t) => {
-                        if package_items.insert(t.name.name, t.name.span).is_some() {
-                            return Err(ParseError::new_syntax(
-                                t.name.span,
-                                format!("duplicate item named `{}`", t.name.name),
-                            ));
-                        }
-                        let prev = decl_list_ns.insert(t.name.name, ());
-                        assert!(prev.is_none());
-                        // Package-scope types are not part of the iface/world
-                        // dependency order graph.
-                        let prev = names.insert(t.name.name, item);
-                        assert!(prev.is_none());
-                        self.pending_package_type_names.insert(t.name.name);
-                    }
+                let name = match item {
+                    ast::AstItem::Interface(i) => &i.name,
+                    ast::AstItem::World(w) => &w.name,
+                    ast::AstItem::Type(t) => &t.name,
                     // These are processed down below.
-                    ast::AstItem::Use(_) => {}
-
+                    ast::AstItem::Use(_) => continue,
                     ast::AstItem::Package(_) => unreachable!(),
+                };
+                if package_items.insert(name.name, name.span).is_some() {
+                    return Err(ParseError::new_syntax(
+                        name.span,
+                        format!("duplicate item named `{}`", name.name),
+                    ));
                 }
+                let prev = decl_list_ns.insert(name.name, ());
+                assert!(prev.is_none());
+                let prev = order.insert(name.name, Vec::new());
+                assert!(prev.is_none());
+                let prev = names.insert(name.name, item);
+                assert!(prev.is_none());
             }
             decl_list_namespaces.push(decl_list_ns);
         }
+        let is_type = |name: &str| matches!(names.get(name), Some(ast::AstItem::Type(_)));
 
-        // Next record dependencies between interfaces as induced via `use`
-        // paths. This step is used to perform a topological sort of all
-        // interfaces to ensure there are no cycles and to generate an ordering
-        // which we can resolve in.
+        // Next record dependencies between items as induced via `use` paths
+        // and, for types, references to other types. This step is used to
+        // perform a topological sort of all items to ensure there are no
+        // cycles and to generate an ordering which we can resolve in.
         enum ItemSource<'a> {
             Foreign,
             Local(ast::Id<'a>),
@@ -609,16 +601,10 @@ impl<'a> Resolver<'a> {
                 match decl_list_ns.get(used_name.name) {
                     Some((_, ItemSource::Foreign)) => return Ok(()),
                     Some((_, ItemSource::Local(id))) => {
-                        if matches!(names.get(id.name), Some(ast::AstItem::Type(_))) {
-                            return Ok(());
-                        }
                         order[iface.name].push(id.clone());
                     }
                     None => match package_items.get(used_name.name) {
                         Some(_) => {
-                            if matches!(names.get(used_name.name), Some(ast::AstItem::Type(_))) {
-                                return Ok(());
-                            }
                             order[iface.name].push(used_name.clone());
                         }
                         None => {
@@ -633,15 +619,47 @@ impl<'a> Resolver<'a> {
                 }
                 Ok(())
             })?;
+
+            // Types may refer to other package types, possibly through a
+            // `use` in this file. Anything else is diagnosed when the type is
+            // resolved.
+            for item in decl_list.items.iter() {
+                let ast::AstItem::Type(t) = item else {
+                    continue;
+                };
+                let mut deps = Vec::new();
+                collect_deps(&t.ty, &mut deps);
+                for dep in deps {
+                    let target = match decl_list_ns.get(dep.name) {
+                        Some((_, ItemSource::Foreign)) => continue,
+                        Some((_, ItemSource::Local(id))) => id.name,
+                        None => dep.name,
+                    };
+                    if is_type(target) {
+                        order[t.name.name].push(ast::Id {
+                            name: target,
+                            span: dep.span,
+                        });
+                    }
+                }
+            }
         }
 
-        let order = toposort("interface or world", &order)?;
-        log::debug!("toposort for interfaces and worlds in order: {order:?}");
+        let order = toposort("interface or world", &order).map_err(|mut err| {
+            if let ParseErrorKind::TypeCycle { name, kind, .. } = err.kind_mut() {
+                if is_type(name) {
+                    *kind = "type".to_string();
+                }
+            }
+            err
+        })?;
+        log::debug!("toposort for interfaces, worlds, and types in order: {order:?}");
 
         // Allocate interfaces in-order now that the ordering is defined. This
         // is then used to build up internal maps for each AST which are stored
         // in `self.ast_items`.
         let mut ids = IndexMap::default();
+        let mut type_order = Vec::new();
         let mut iface_id_order = Vec::new();
         let mut world_id_order = Vec::new();
         for name in order {
@@ -660,23 +678,23 @@ impl<'a> Resolver<'a> {
                     assert!(prev.is_none());
                     world_id_order.push(id);
                 }
-                ast::AstItem::Type(_) | ast::AstItem::Use(_) | ast::AstItem::Package(_) => {
-                    unreachable!()
-                }
+                ast::AstItem::Type(_) => type_order.push(name),
+                ast::AstItem::Use(_) | ast::AstItem::Package(_) => unreachable!(),
             };
         }
-        Ok((iface_id_order, world_id_order, ids))
-    }
-
-    fn finish_ast_items(
-        &mut self,
-        decl_lists: &[ast::DeclList<'a>],
-        ids: &IndexMap<&'a str, AstItem>,
-    ) -> ParseResult<()> {
         let self_pkg = self.package_name.as_ref().map(|(n, _)| n.clone());
+        let local_item = |name: &ast::Id<'_>| match ids.get(name.name) {
+            Some(item) => Ok(Some(*item)),
+            None if is_type(name.name) => Ok(None),
+            None => Err(ParseError::from(ParseErrorKind::ItemNotFound {
+                span: name.span,
+                name: name.name.to_string(),
+                kind: "interface, world, or type".to_owned(),
+                hint: None,
+            })),
+        };
         for decl_list in decl_lists {
             let mut items = IndexMap::default();
-            let mut type_items = IndexMap::default();
             for item in decl_list.items.iter() {
                 let (name, ast_item) = match item {
                     ast::AstItem::Use(u) => {
@@ -686,58 +704,24 @@ impl<'a> Resolver<'a> {
                                 format!("attributes not allowed on top-level use"),
                             ));
                         }
-                        let alias = u.as_.as_ref().unwrap_or(u.item.name());
+                        let name = u.as_.as_ref().unwrap_or(u.item.name());
                         let item = match &u.item {
-                            ast::UsePath::Id(name) => {
-                                match ids.get(name.name) {
-                                    Some(item) => *item,
-                                    None if self.pending_package_type_names.contains(name.name) => {
-                                        // Package-scope type; registered after
-                                        // resolve_package_types.
-                                        continue;
-                                    }
-                                    None => {
-                                        return Err(ParseError::from(
-                                            ParseErrorKind::ItemNotFound {
-                                                span: name.span,
-                                                name: name.name.to_string(),
-                                                kind: "interface, world, or type".to_owned(),
-                                                hint: None,
-                                            },
-                                        ));
-                                    }
-                                }
+                            ast::UsePath::Id(name) => local_item(name)?,
+                            ast::UsePath::Package { id, name }
+                                if self_pkg.as_ref() == Some(&id.package_name()) =>
+                            {
+                                local_item(name)?
                             }
                             ast::UsePath::Package { id, name } => {
-                                if self_pkg.as_ref() == Some(&id.package_name()) {
-                                    match ids.get(name.name) {
-                                        Some(item) => *item,
-                                        None if self
-                                            .pending_package_type_names
-                                            .contains(name.name) =>
-                                        {
-                                            continue;
-                                        }
-                                        None => {
-                                            return Err(ParseError::from(
-                                                ParseErrorKind::ItemNotFound {
-                                                    span: name.span,
-                                                    name: name.name.to_string(),
-                                                    kind: "interface, world, or type".to_owned(),
-                                                    hint: None,
-                                                },
-                                            ));
-                                        }
-                                    }
-                                } else {
-                                    self.foreign_deps[&id.package_name()][name.name].0
-                                }
+                                Some(self.foreign_deps[&id.package_name()][name.name].0)
                             }
                         };
-                        if let AstItem::Type(ty) = item {
-                            type_items.insert(alias.name, ty);
-                        }
-                        (alias.name, item)
+                        // Uses of package types are added once the type is
+                        // resolved.
+                        let Some(item) = item else {
+                            continue;
+                        };
+                        (name.name, item)
                     }
                     ast::AstItem::Interface(i) => {
                         let iface_item = ids[i.name.name];
@@ -763,146 +747,9 @@ impl<'a> Resolver<'a> {
                 }
             }
             self.ast_items.push(items);
-            self.ast_type_items.push(type_items);
         }
-        Ok(())
+        Ok((type_order, iface_id_order, world_id_order))
     }
-
-    /// Resolve all package-scope typedefs into `self.types` / `self.package_types`.
-    fn resolve_package_types(
-        &mut self,
-        decl_lists: &[ast::DeclList<'a>],
-        ids: &mut IndexMap<&'a str, AstItem>,
-    ) -> ParseResult<()> {
-        let mut type_defs = IndexMap::default();
-        let mut type_files = IndexMap::default();
-        for (i, decl_list) in decl_lists.iter().enumerate() {
-            for item in decl_list.items.iter() {
-                let ast::AstItem::Type(t) = item else {
-                    continue;
-                };
-                let prev = type_defs.insert(t.name.name, t);
-                assert!(prev.is_none());
-                type_files.insert(t.name.name, i);
-            }
-        }
-
-        let mut type_deps = IndexMap::default();
-        for (name, def) in type_defs.iter() {
-            let mut deps = Vec::new();
-            collect_deps(&def.ty, &mut deps);
-            // Only other package-scope types participate in topo ordering.
-            // Same-file foreign `use` aliases are already allocated stubs and
-            // are resolved via `ast_type_items` with `cur_ast_index` set below.
-            deps.retain(|d| type_defs.contains_key(d.name));
-            type_deps.insert(*name, deps);
-        }
-
-        let order = toposort("type", &type_deps)?;
-        for name in order {
-            // Allow same-file toplevel `use` aliases (e.g. foreign package
-            // types). Cross-file uses remain invisible because `use` is
-            // file-scoped.
-            self.cur_ast_index = type_files[name];
-            let def = type_defs[name];
-            let docs = self.docs(&def.docs);
-            let stability = self.stability(&def.attributes)?;
-            let external_id = self.external_id(&def.attributes)?;
-            let kind = self.resolve_type_def(&def.ty, &stability)?;
-            let id = self.types.alloc(TypeDef {
-                docs,
-                stability,
-                kind,
-                name: Some(def.name.name.to_string()),
-                owner: TypeOwner::None,
-                span: def.name.span,
-                external_id,
-            });
-            let prev = self.package_types.insert(def.name.name, id);
-            assert!(prev.is_none());
-            let prev = ids.insert(def.name.name, AstItem::Type(id));
-            assert!(prev.is_none());
-        }
-        Ok(())
-    }
-
-    /// After package-scope types are allocated, register them in package and
-    /// per-file namespaces, and finish deferred top-level `use` aliases.
-    fn register_package_types_in_ns(
-        &mut self,
-        decl_lists: &[ast::DeclList<'a>],
-        ids: &IndexMap<&'a str, AstItem>,
-    ) -> ParseResult<()> {
-        let self_pkg = self.package_name.as_ref().map(|(n, _)| n.clone());
-        for (i, decl_list) in decl_lists.iter().enumerate() {
-            for item in decl_list.items.iter() {
-                match item {
-                    ast::AstItem::Type(t) => {
-                        let type_item = ids[t.name.name];
-                        assert!(matches!(type_item, AstItem::Type(_)));
-                        if let AstItem::Type(ty) = type_item {
-                            self.ast_type_items[i].insert(t.name.name, ty);
-                        }
-                        let prev = self.ast_items[i].insert(t.name.name, type_item);
-                        assert!(prev.is_none());
-                        let prev = self.package_items.insert(t.name.name, type_item);
-                        assert!(prev.is_none());
-                    }
-                    ast::AstItem::Use(u) => {
-                        let alias = u.as_.as_ref().unwrap_or(u.item.name());
-                        if self.ast_items[i].contains_key(alias.name) {
-                            continue;
-                        }
-                        let item = match &u.item {
-                            ast::UsePath::Id(name) => match ids.get(name.name) {
-                                Some(AstItem::Type(ty)) => {
-                                    self.ast_type_items[i].insert(alias.name, *ty);
-                                    AstItem::Type(*ty)
-                                }
-                                Some(_) => continue,
-                                None => {
-                                    return Err(ParseError::from(ParseErrorKind::ItemNotFound {
-                                        span: name.span,
-                                        name: name.name.to_string(),
-                                        kind: "interface, world, or type".to_owned(),
-                                        hint: None,
-                                    }));
-                                }
-                            },
-                            ast::UsePath::Package { id, name } => {
-                                if self_pkg.as_ref() != Some(&id.package_name()) {
-                                    continue;
-                                }
-                                match ids.get(name.name) {
-                                    Some(AstItem::Type(ty)) => {
-                                        self.ast_type_items[i].insert(alias.name, *ty);
-                                        AstItem::Type(*ty)
-                                    }
-                                    Some(_) => continue,
-                                    None => {
-                                        return Err(ParseError::from(
-                                            ParseErrorKind::ItemNotFound {
-                                                span: name.span,
-                                                name: name.name.to_string(),
-                                                kind: "interface, world, or type".to_owned(),
-                                                hint: None,
-                                            },
-                                        ));
-                                    }
-                                }
-                            }
-                        };
-                        let prev = self.ast_items[i].insert(alias.name, item);
-                        assert!(prev.is_none());
-                    }
-                    _ => {}
-                }
-            }
-        }
-        self.pending_package_type_names.clear();
-        Ok(())
-    }
-
     /// Generate a `Type::Unknown` entry for all types imported from foreign
     /// packages.
     ///
@@ -919,11 +766,13 @@ impl<'a> Resolver<'a> {
                 };
                 let stability = self.stability(attrs)?;
                 let external_id = self.external_id(attrs)?;
-                let (item, name, span) = self.resolve_ast_item_path(path)?;
-                let iface = self.extract_iface_from_item(&item, &name, span)?;
-                if !self.foreign_interfaces.contains(&iface) {
-                    return Ok(());
-                }
+                // Anything other than a foreign interface, including package
+                // types which aren't in scope yet, is resolved and diagnosed
+                // by `resolve_use`.
+                let iface = match self.resolve_ast_item_path(path) {
+                    Ok((AstItem::Interface(id), ..)) if self.foreign_interfaces.contains(&id) => id,
+                    _ => return Ok(()),
+                };
 
                 let lookup = &mut self.interface_types[iface.index()];
                 for name in names {
@@ -1224,7 +1073,7 @@ impl<'a> Resolver<'a> {
             match field {
                 ast::InterfaceItem::Func(f) => {
                     // A function may not shadow a package-scope type.
-                    if self.package_types.contains_key(f.name.name) {
+                    if let Some(AstItem::Type(_)) = self.package_items.get(f.name.name) {
                         return Err(ParseError::new_syntax(
                             f.name.span,
                             format!(
@@ -1340,13 +1189,7 @@ impl<'a> Resolver<'a> {
                 if type_deps.contains_key(dep.name) {
                     continue;
                 }
-                let is_package = self.package_types.contains_key(dep.name);
-                let is_file = self
-                    .ast_type_items
-                    .get(self.cur_ast_index)
-                    .map(|m| m.contains_key(dep.name))
-                    .unwrap_or(false);
-                if is_package || is_file {
+                if self.package_type(dep.name).is_some() {
                     phantoms.push(dep.name);
                 }
             }
@@ -1565,12 +1408,6 @@ impl<'a> Resolver<'a> {
                     .or_else(|| self.package_items.get(id.name));
                 match item {
                     Some(item) => Ok((*item, id.name.into(), id.span)),
-                    None if self.pending_package_type_names.contains(id.name) => {
-                        Err(ParseError::new_syntax(
-                            id.span,
-                            format!("name `{}` is defined as a type, not an interface", id.name),
-                        ))
-                    }
                     None => Err(ParseError::from(ParseErrorKind::ItemNotFound {
                         span: id.span,
                         name: id.name.to_string(),
@@ -1842,15 +1679,8 @@ impl<'a> Resolver<'a> {
                 ));
             }
             None => {
-                if let Some(id) = self.package_types.get(name.name) {
-                    return Ok(*id);
-                }
-                if let Some(id) = self
-                    .ast_type_items
-                    .get(self.cur_ast_index)
-                    .and_then(|m| m.get(name.name))
-                {
-                    return Ok(*id);
+                if let Some(id) = self.package_type(name.name) {
+                    return Ok(id);
                 }
                 return Err(ParseError::from(ParseErrorKind::ItemNotFound {
                     span: name.span,
@@ -1859,6 +1689,18 @@ impl<'a> Resolver<'a> {
                     hint: None,
                 }));
             }
+        }
+    }
+
+    /// Looks up `name` as a package type, or a `use` of one, in the current
+    /// file's scope.
+    fn package_type(&self, name: &str) -> Option<TypeId> {
+        let item = self.ast_items[self.cur_ast_index]
+            .get(name)
+            .or_else(|| self.package_items.get(name));
+        match item {
+            Some(AstItem::Type(id)) => Some(*id),
+            _ => None,
         }
     }
 

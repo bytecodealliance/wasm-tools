@@ -3600,7 +3600,6 @@ impl Remap {
         let foreign_types = self.types.len();
         let foreign_interfaces = self.interfaces.len();
         let foreign_worlds = self.worlds.len();
-        let package_types = unresolved.package_types.clone();
 
         // Copy over all types first, updating any intra-type references. Note
         // that types are sorted topologically which means this iteration
@@ -3616,11 +3615,6 @@ impl Remap {
             }
 
             self.update_typedef(resolve, &mut ty, span)?;
-            // Package-scope types are tracked on the unresolved package and get
-            // their owner rewritten here once PackageId is known.
-            if package_types.values().any(|tid| *tid == id) {
-                ty.owner = TypeOwner::Package(pkgid);
-            }
             let new_id = resolve.types.alloc(ty);
             assert_eq!(self.types.len(), id.index());
 
@@ -3665,18 +3659,25 @@ impl Remap {
         }
 
         // Now that interfaces are identified go back through the types and
-        // update their interface owners.
+        // update their interface owners. Package-owned types carry a
+        // placeholder package id which is replaced here as well.
         for id in self.types.iter().skip(foreign_types) {
             let id = match id {
                 Some(id) => *id,
                 None => continue,
             };
-            let span = resolve.types[id].span;
-            match &mut resolve.types[id].owner {
+            let ty = &mut resolve.types[id];
+            match &mut ty.owner {
                 TypeOwner::Interface(iface_id) => {
-                    *iface_id = self.map_interface_for_type(*iface_id, span)?;
+                    *iface_id = self.map_interface_for_type(*iface_id, ty.span)?;
                 }
-                TypeOwner::World(_) | TypeOwner::Package(_) | TypeOwner::None => {}
+                TypeOwner::Package(pkg) => {
+                    *pkg = pkgid;
+                    let name = ty.name.clone().unwrap();
+                    let prev = resolve.packages[pkgid].types.insert(name, id);
+                    assert!(prev.is_none());
+                }
+                TypeOwner::World(_) | TypeOwner::None => {}
             }
         }
 
@@ -3765,13 +3766,6 @@ impl Remap {
                 .worlds
                 .insert(world.name.clone(), id);
             assert!(prev.is_none());
-        }
-        for (name, old_id) in package_types {
-            // Note that errors here mean the type was filtered by stability.
-            if let Ok(new_id) = self.map_type(old_id, Default::default()) {
-                let prev = resolve.packages[pkgid].types.insert(name, new_id);
-                assert!(prev.is_none());
-            }
         }
         Ok(pkgid)
     }

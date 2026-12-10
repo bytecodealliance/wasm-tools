@@ -173,13 +173,6 @@ pub struct UnresolvedPackage {
     /// Doc comments for this package.
     pub docs: Docs,
 
-    /// Named types declared at package scope, keyed by kebab-name.
-    ///
-    /// These types temporarily use [`TypeOwner::None`] until they are merged
-    /// into a [`Resolve`], at which point their owner becomes
-    /// [`TypeOwner::Package`].
-    pub package_types: IndexMap<String, TypeId>,
-
     #[cfg_attr(not(feature = "std"), allow(dead_code))]
     package_name_span: Span,
     unknown_type_spans: Vec<Span>,
