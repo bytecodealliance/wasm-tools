@@ -1,4 +1,4 @@
-`point` is a world; top-level use expects an interface or type
+interface 'point' not found in package 'local:types'
      --> tests/ui/parse-fail/package-scope-use-world.wit:3:17
       |
     3 | use local:types/point;

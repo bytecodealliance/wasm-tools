@@ -163,8 +163,9 @@ pub struct UnresolvedPackage {
     ///
     /// These foreign dependencies must be resolved to convert this unresolved
     /// package into a `Resolve`. The map here is keyed by the name of the
-    /// foreign package that this depends on, and the sub-map is keyed by an
-    /// interface name followed by the identifier within `self.interfaces`. The
+    /// foreign package that this depends on, and the sub-map is keyed by the
+    /// name of an interface, world, or package-scope type followed by its
+    /// stub within `self.interfaces`, `self.worlds`, or `self.types`. The
     /// fields of `self.interfaces` describes the required types that are from
     /// each foreign interface.
     pub foreign_deps: IndexMap<PackageName, IndexMap<String, (AstItem, Vec<Stability>)>>,
@@ -178,11 +179,6 @@ pub struct UnresolvedPackage {
     /// into a [`Resolve`], at which point their owner becomes
     /// [`TypeOwner::Package`].
     pub package_types: IndexMap<String, TypeId>,
-
-    /// Foreign toplevel `use ns:pkg/name` entries whose target may be either an
-    /// interface or a package-scope type. Each entry records the dual stubs
-    /// allocated before the dependency is known.
-    pub foreign_unknown: IndexMap<(PackageName, String), (InterfaceId, TypeId)>,
 
     #[cfg_attr(not(feature = "std"), allow(dead_code))]
     package_name_span: Span,

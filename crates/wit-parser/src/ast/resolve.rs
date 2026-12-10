@@ -68,10 +68,6 @@ pub struct Resolver<'a> {
     /// of its imports.
     foreign_deps: IndexMap<PackageName, IndexMap<&'a str, (AstItem, Vec<Stability>)>>,
 
-    /// Dual stubs for toplevel `use ns:pkg/name` whose target may be an
-    /// interface or a package-scope type.
-    foreign_unknown: IndexMap<(PackageName, String), (InterfaceId, TypeId)>,
-
     /// All interfaces that are present within `self.foreign_deps`.
     foreign_interfaces: HashSet<InterfaceId>,
 
@@ -191,7 +187,7 @@ impl<'a> Resolver<'a> {
         // `use` statements and additionally generate a topological ordering of
         // all interfaces in the package to visit.
         let decl_lists = mem::take(&mut self.decl_lists);
-        self.populate_foreign_deps(&decl_lists);
+        self.populate_foreign_deps(&decl_lists)?;
         let (iface_order, world_order, mut ids) = self.populate_ast_items(&decl_lists)?;
         // File namespaces for interfaces/worlds must exist before foreign type
         // stubs are created (resolve_ast_item_path). Package-scope types are
@@ -254,7 +250,6 @@ impl<'a> Resolver<'a> {
                 .iter()
                 .map(|(name, id)| (name.to_string(), *id))
                 .collect(),
-            foreign_unknown: mem::take(&mut self.foreign_unknown),
             foreign_deps: self
                 .foreign_deps
                 .iter()
@@ -279,98 +274,187 @@ impl<'a> Resolver<'a> {
     ///
     /// This will populate the `self.foreign_{deps,interfaces,worlds}` maps with all
     /// `UsePath::Package` entries.
-    fn populate_foreign_deps(&mut self, decl_lists: &[ast::DeclList<'a>]) {
+    fn populate_foreign_deps(&mut self, decl_lists: &[ast::DeclList<'a>]) -> ParseResult<()> {
+        // A top-level `use ns:pkg/name` doesn't say whether `name` is an
+        // interface or a package-scope type, so classify it by how it's used
+        // within its file. Anything not used as a type is an interface, as
+        // before package-scope types existed.
+        let mut foreign_type_uses = HashSet::new();
+        for decl_list in decl_lists {
+            self.collect_foreign_type_uses(decl_list, &mut foreign_type_uses)?;
+        }
+
         let mut foreign_deps = mem::take(&mut self.foreign_deps);
         let mut foreign_interfaces = mem::take(&mut self.foreign_interfaces);
         let mut foreign_worlds = mem::take(&mut self.foreign_worlds);
-        let mut foreign_unknown = mem::take(&mut self.foreign_unknown);
         let self_pkg = self.package_name.as_ref().map(|(n, _)| n.clone());
         for decl_list in decl_lists {
-            decl_list
-                .for_each_path(&mut |_, attrs, path, _names, world_or_iface| {
-                    let (id, name) = match path {
-                        ast::UsePath::Package { id, name } => (id, name),
-                        _ => return Ok(()),
+            decl_list.for_each_path(&mut |_, attrs, path, _names, world_or_iface| {
+                let (id, name) = match path {
+                    ast::UsePath::Package { id, name } => (id, name),
+                    _ => return Ok(()),
+                };
+
+                // Same-package toplevel `use` of a name that may be a
+                // package-scope type is resolved locally later. Interface
+                // and world package paths still register (including self)
+                // so dependency cycles are detected.
+                if self_pkg.as_ref() == Some(&id.package_name())
+                    && matches!(world_or_iface, WorldOrInterface::Unknown)
+                {
+                    return Ok(());
+                }
+
+                let stability = self.stability(attrs)?;
+                let pkg_name = id.package_name();
+                let is_type = foreign_type_uses.contains(&(pkg_name.clone(), name.name));
+
+                let deps = foreign_deps.entry(pkg_name.clone()).or_insert_with(|| {
+                    self.foreign_dep_spans.push(id.span);
+                    IndexMap::default()
+                });
+                let (ast_item, stabilities) = deps.entry(name.name).or_insert_with(|| {
+                    let ast_item = match world_or_iface {
+                        WorldOrInterface::World => {
+                            log::trace!(
+                                "creating a world for foreign dep: {}/{}",
+                                pkg_name,
+                                name.name
+                            );
+                            AstItem::World(self.alloc_world(name.span))
+                        }
+                        WorldOrInterface::Unknown if is_type => {
+                            log::trace!(
+                                "creating a type for foreign dep: {}/{}",
+                                pkg_name,
+                                name.name
+                            );
+                            self.unknown_type_spans.push(name.span);
+                            AstItem::Type(self.types.alloc(TypeDef {
+                                docs: Docs::default(),
+                                stability: Stability::Unknown,
+                                kind: TypeDefKind::Unknown,
+                                name: Some(name.name.to_string()),
+                                owner: TypeOwner::None,
+                                span: name.span,
+                                external_id: None,
+                            }))
+                        }
+                        WorldOrInterface::Interface | WorldOrInterface::Unknown => {
+                            log::trace!(
+                                "creating an interface for foreign dep: {}/{}",
+                                pkg_name,
+                                name.name
+                            );
+                            AstItem::Interface(self.alloc_interface(name.span))
+                        }
                     };
+                    (ast_item, Vec::new())
+                });
 
-                    // Same-package toplevel `use` of a name that may be a
-                    // package-scope type is resolved locally later. Interface
-                    // and world package paths still register (including self)
-                    // so dependency cycles are detected.
-                    if self_pkg.as_ref() == Some(&id.package_name())
-                        && matches!(world_or_iface, WorldOrInterface::Unknown)
-                    {
-                        return Ok(());
-                    }
+                if is_type != matches!(ast_item, AstItem::Type(_)) {
+                    return Err(used_as_type_and_path(name));
+                }
 
-                    let stability = self.stability(attrs)?;
-                    let pkg_name = id.package_name();
+                stabilities.push(stability);
 
-                    let deps = foreign_deps.entry(pkg_name.clone()).or_insert_with(|| {
-                        self.foreign_dep_spans.push(id.span);
-                        IndexMap::default()
-                    });
-                    let (ast_item, stabilities) = deps.entry(name.name).or_insert_with(|| {
-                        let ast_item = match world_or_iface {
-                            WorldOrInterface::World => {
-                                log::trace!(
-                                    "creating a world for foreign dep: {}/{}",
-                                    pkg_name,
-                                    name.name
-                                );
-                                AstItem::World(self.alloc_world(name.span))
-                            }
-                            WorldOrInterface::Interface => {
-                                log::trace!(
-                                    "creating an interface for foreign dep: {}/{}",
-                                    pkg_name,
-                                    name.name
-                                );
-                                AstItem::Interface(self.alloc_interface(name.span))
-                            }
-                            WorldOrInterface::Unknown => {
-                                // Dual stubs: may resolve to either an interface
-                                // or a package-scope type once the dep is known.
-                                log::trace!(
-                                    "creating dual stubs for foreign dep: {}/{}",
-                                    pkg_name,
-                                    name.name
-                                );
-                                let iface = self.alloc_interface(name.span);
-                                let ty = self.types.alloc(TypeDef {
-                                    docs: Docs::default(),
-                                    stability: Stability::Unknown,
-                                    kind: TypeDefKind::Unknown,
-                                    name: Some(name.name.to_string()),
-                                    owner: TypeOwner::None,
-                                    span: name.span,
-                                    external_id: None,
-                                });
-                                self.unknown_type_spans.push(name.span);
-                                foreign_unknown
-                                    .insert((pkg_name.clone(), name.name.to_string()), (iface, ty));
-                                AstItem::Interface(iface)
-                            }
-                        };
-                        (ast_item, Vec::new())
-                    });
+                let _ = match *ast_item {
+                    AstItem::Interface(id) => foreign_interfaces.insert(id),
+                    AstItem::World(id) => foreign_worlds.insert(id),
+                    AstItem::Type(_) => false,
+                };
 
-                    stabilities.push(stability);
-
-                    let _ = match *ast_item {
-                        AstItem::Interface(id) => foreign_interfaces.insert(id),
-                        AstItem::World(id) => foreign_worlds.insert(id),
-                        AstItem::Type(_) => false,
-                    };
-
-                    Ok(())
-                })
-                .unwrap();
+                Ok(())
+            })?;
         }
         self.foreign_deps = foreign_deps;
         self.foreign_interfaces = foreign_interfaces;
         self.foreign_worlds = foreign_worlds;
-        self.foreign_unknown = foreign_unknown;
+        Ok(())
+    }
+
+    /// Records into `uses` each foreign top-level `use` in `decl_list` whose
+    /// name is referred to as a type somewhere in the same file.
+    fn collect_foreign_type_uses(
+        &self,
+        decl_list: &ast::DeclList<'a>,
+        uses: &mut HashSet<(PackageName, &'a str)>,
+    ) -> ParseResult<()> {
+        let self_pkg = self.package_name.as_ref().map(|(n, _)| n);
+        let mut aliases = HashMap::new();
+        for item in decl_list.items.iter() {
+            let ast::AstItem::Use(u) = item else {
+                continue;
+            };
+            let ast::UsePath::Package { id, name } = &u.item else {
+                continue;
+            };
+            let pkg_name = id.package_name();
+            if self_pkg == Some(&pkg_name) {
+                continue;
+            }
+            let alias = u.as_.as_ref().unwrap_or(name);
+            aliases.insert(alias.name, (pkg_name, name.name));
+        }
+        if aliases.is_empty() {
+            return Ok(());
+        }
+
+        let mut refs = Vec::new();
+        for item in decl_list.items.iter() {
+            match item {
+                ast::AstItem::Type(t) => collect_typedef_refs(t, &mut refs),
+                ast::AstItem::Interface(i) => collect_interface_refs(&i.items, &mut refs),
+                ast::AstItem::World(w) => {
+                    // World-level types and uses shadow file-level names.
+                    let mut world_refs = Vec::new();
+                    let mut locals = HashSet::new();
+                    for item in w.items.iter() {
+                        match item {
+                            ast::WorldItem::Use(u) => {
+                                locals.extend(
+                                    u.names
+                                        .iter()
+                                        .map(|n| n.as_.as_ref().unwrap_or(&n.name).name),
+                                );
+                            }
+                            ast::WorldItem::Type(t) => {
+                                locals.insert(t.name.name);
+                                collect_typedef_refs(t, &mut world_refs);
+                            }
+                            ast::WorldItem::Import(ast::Import { kind, .. })
+                            | ast::WorldItem::Export(ast::Export { kind, .. }) => match kind {
+                                ast::ExternKind::Interface(_, items) => {
+                                    collect_interface_refs(items, &mut refs)
+                                }
+                                ast::ExternKind::Func(_, func) => {
+                                    collect_func_refs(func, &mut world_refs)
+                                }
+                                ast::ExternKind::Path(_) | ast::ExternKind::NamedPath(..) => {}
+                            },
+                            ast::WorldItem::Include(_) => {}
+                        }
+                    }
+                    refs.extend(world_refs.into_iter().filter(|r| !locals.contains(r.name)));
+                }
+                ast::AstItem::Use(_) | ast::AstItem::Package(_) => {}
+            }
+        }
+
+        let mut type_aliases = HashSet::new();
+        for r in refs {
+            if let Some((pkg_name, name)) = aliases.get(r.name) {
+                type_aliases.insert(r.name);
+                uses.insert((pkg_name.clone(), *name));
+            }
+        }
+
+        decl_list.for_each_path(&mut |_, _, path, _, _| match path {
+            ast::UsePath::Id(id) if type_aliases.contains(id.name) => {
+                Err(used_as_type_and_path(id))
+            }
+            _ => Ok(()),
+        })
     }
 
     fn alloc_interface(&mut self, span: Span) -> InterfaceId {
@@ -646,12 +730,7 @@ impl<'a> Resolver<'a> {
                                         }
                                     }
                                 } else {
-                                    let pkg = id.package_name();
-                                    let key = (pkg.clone(), name.name.to_string());
-                                    if let Some((_iface, ty)) = self.foreign_unknown.get(&key) {
-                                        type_items.insert(alias.name, *ty);
-                                    }
-                                    self.foreign_deps[&pkg][name.name].0
+                                    self.foreign_deps[&id.package_name()][name.name].0
                                 }
                             }
                         };
@@ -2384,6 +2463,58 @@ impl NameScope {
             }
         }
         Ok(())
+    }
+}
+
+fn used_as_type_and_path(name: &ast::Id<'_>) -> ParseError {
+    ParseError::new_syntax(
+        name.span,
+        format!(
+            "name `{}` is used both as a type and as an interface or world",
+            name.name
+        ),
+    )
+}
+
+/// Collects the names referred to as types within `items` which aren't
+/// defined or imported by the interface itself.
+fn collect_interface_refs<'a>(items: &[ast::InterfaceItem<'a>], refs: &mut Vec<ast::Id<'a>>) {
+    let mut iface_refs = Vec::new();
+    let mut locals = HashSet::new();
+    for item in items {
+        match item {
+            ast::InterfaceItem::TypeDef(t) => {
+                locals.insert(t.name.name);
+                collect_typedef_refs(t, &mut iface_refs);
+            }
+            ast::InterfaceItem::Func(f) => collect_func_refs(&f.func, &mut iface_refs),
+            ast::InterfaceItem::Use(u) => {
+                locals.extend(
+                    u.names
+                        .iter()
+                        .map(|n| n.as_.as_ref().unwrap_or(&n.name).name),
+                );
+            }
+        }
+    }
+    refs.extend(iface_refs.into_iter().filter(|r| !locals.contains(r.name)));
+}
+
+fn collect_typedef_refs<'a>(def: &ast::TypeDef<'a>, refs: &mut Vec<ast::Id<'a>>) {
+    collect_deps(&def.ty, refs);
+    if let ast::Type::Resource(r) = &def.ty {
+        for func in r.funcs.iter() {
+            collect_func_refs(&func.named_func().func, refs);
+        }
+    }
+}
+
+fn collect_func_refs<'a>(func: &ast::Func<'a>, refs: &mut Vec<ast::Id<'a>>) {
+    for (_, ty) in func.params.iter() {
+        collect_deps(ty, refs);
+    }
+    if let Some(ty) = &func.result {
+        collect_deps(ty, refs);
     }
 }
 

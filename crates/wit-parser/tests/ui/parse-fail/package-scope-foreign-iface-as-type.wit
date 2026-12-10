@@ -1,0 +1,11 @@
+package local:consumer;
+
+use local:types/api;
+
+record wrapper {
+  inner: api,
+}
+
+package local:types {
+  interface api {}
+}

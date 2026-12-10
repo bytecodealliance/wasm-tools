@@ -3491,6 +3491,23 @@ pub struct Remap {
     type_has_borrow: Vec<Option<bool>>,
 }
 
+/// Returns whether anything within `unresolved` refers to the foreign interface
+/// stub `id`.
+fn foreign_interface_is_used(unresolved: &UnresolvedPackage, id: InterfaceId) -> bool {
+    let owned_type = unresolved
+        .types
+        .iter()
+        .any(|(_, ty)| ty.owner == TypeOwner::Interface(id));
+    let world_item = unresolved.worlds.iter().any(|(_, world)| {
+        world
+            .imports
+            .values()
+            .chain(world.exports.values())
+            .any(|item| matches!(item, WorldItem::Interface { id: i, .. } if *i == id))
+    });
+    owned_type || world_item
+}
+
 fn apply_map<T>(map: &[Option<Id<T>>], id: Id<T>, desc: &str, span: Span) -> ResolveResult<Id<T>> {
     match map.get(id.index()) {
         Some(Some(id)) => Ok(*id),
@@ -3769,6 +3786,7 @@ impl Remap {
         // used in the loops below.
         let mut world_to_package = HashMap::new();
         let mut interface_to_package = HashMap::new();
+        let mut type_to_package = HashMap::new();
         for (i, (pkg_name, worlds_or_ifaces)) in unresolved.foreign_deps.iter().enumerate() {
             for (name, (item, stabilities)) in worlds_or_ifaces {
                 match item {
@@ -3786,10 +3804,13 @@ impl Remap {
                         );
                         assert!(prev.is_none());
                     }
-                    // Foreign package-scope types are matched by
-                    // `process_foreign_types` instead, which walks the
-                    // unresolved type stubs directly.
-                    AstItem::Type(_) => {}
+                    AstItem::Type(unresolved_type_id) => {
+                        let prev = type_to_package.insert(
+                            *unresolved_type_id,
+                            (pkg_name, name, unresolved.foreign_dep_spans[i]),
+                        );
+                        assert!(prev.is_none());
+                    }
                 }
             }
         }
@@ -3806,7 +3827,7 @@ impl Remap {
 
         // Finally, iterate over all foreign-defined types and determine
         // what they map to.
-        self.process_foreign_types(unresolved, pkgid, resolve)?;
+        self.process_foreign_types(unresolved, &type_to_package, pkgid, resolve)?;
 
         for (id, span) in unresolved.required_resource_types.iter() {
             // Note that errors are ignored here because an error represents a
@@ -3884,63 +3905,32 @@ impl Remap {
                 continue;
             }
 
-            let key = (pkg_name.clone(), interface.clone());
-            let is_unknown = unresolved.foreign_unknown.contains_key(&key);
-
-            let iface_id = pkg.interfaces.get(interface).copied();
-            let type_id = pkg.types.get(interface).copied();
-            let world_id = pkg.worlds.get(interface).copied();
-
-            if is_unknown {
-                match (iface_id, type_id, world_id) {
-                    (Some(iface_id), None, None) => {
-                        assert_eq!(self.interfaces.len(), unresolved_iface_id.index());
-                        self.interfaces.push(Some(iface_id));
-                        // Type stub abandoned in process_foreign_types.
-                    }
-                    (None, Some(_), None) => {
-                        // Interface stub abandoned; type mapped in process_foreign_types.
-                        self.interfaces.push(None);
-                    }
-                    (None, None, Some(_)) => {
-                        return Err(ResolveError::new_semantic(
-                            iface_span,
-                            format!(
-                                "`{interface}` is a world; top-level use expects an interface or type"
-                            ),
-                        ));
-                    }
-                    (None, None, None) => {
-                        return Err(ResolveError::new_semantic(
-                            iface_span,
-                            format!(
-                                "interface or type `{interface}` not found in package `{}`",
-                                pkg.name
-                            ),
-                        ));
-                    }
-                    _ => unreachable!("provider package enforces a shared top-level name space"),
+            let iface_id = match pkg.interfaces.get(interface) {
+                Some(id) => *id,
+                // A top-level `use` of a package-scope type which is never
+                // used is allocated as an interface; it binds nothing.
+                None if pkg.types.contains_key(interface)
+                    && !foreign_interface_is_used(unresolved, unresolved_iface_id) =>
+                {
+                    self.interfaces.push(None);
+                    continue;
                 }
-            } else {
-                let iface_id = match iface_id {
-                    Some(id) => id,
-                    None if type_id.is_some() => {
-                        return Err(ResolveError::new_semantic(
-                            iface_span,
-                            format!("name `{interface}` is defined as a type, not an interface"),
-                        ));
-                    }
-                    None => {
-                        return Err(ResolveError::from(ResolveErrorKind::InterfaceNotFound {
-                            span: iface_span,
-                            requested: interface.to_string(),
-                            package: pkg.name.clone(),
-                        }));
-                    }
-                };
-                assert_eq!(self.interfaces.len(), unresolved_iface_id.index());
-                self.interfaces.push(Some(iface_id));
-            }
+                None if pkg.types.contains_key(interface) => {
+                    return Err(ResolveError::new_semantic(
+                        iface_span,
+                        format!("name `{interface}` is defined as a type, not an interface"),
+                    ));
+                }
+                None => {
+                    return Err(ResolveError::from(ResolveErrorKind::InterfaceNotFound {
+                        span: iface_span,
+                        requested: interface.to_string(),
+                        package: pkg.name.clone(),
+                    }));
+                }
+            };
+            assert_eq!(self.interfaces.len(), unresolved_iface_id.index());
+            self.interfaces.push(Some(iface_id));
         }
         for (id, _) in unresolved.interfaces.iter().skip(self.interfaces.len()) {
             assert!(
@@ -4016,6 +4006,7 @@ impl Remap {
     fn process_foreign_types(
         &mut self,
         unresolved: &UnresolvedPackage,
+        type_to_package: &HashMap<TypeId, (&PackageName, &String, Span)>,
         pkgid: PackageId,
         resolve: &mut Resolve,
     ) -> ResolveResult<()> {
@@ -4053,35 +4044,31 @@ impl Remap {
                     self.types.push(Some(type_id));
                 }
                 TypeOwner::None => {
-                    // Dual-stub Unknown types from toplevel `use` of a package-scope type.
-                    let name = unresolved_ty.name.as_ref().unwrap();
+                    let (pkg_name, name, pkg_span) = type_to_package[&unresolved_type_id];
+                    let dep = resolve.package_names.get(pkg_name).ok_or_else(|| {
+                        ResolveError::from(ResolveErrorKind::PackageNotFound {
+                            span: pkg_span,
+                            requested: pkg_name.clone(),
+                            known: resolve.package_names.keys().cloned().collect(),
+                        })
+                    })?;
+                    let pkg = &resolve.packages[*dep];
                     let span = unresolved.unknown_type_spans[unresolved_type_id.index()];
-                    let mut mapped = None;
-                    for ((pkg_name, item_name), (_iface, ty_stub)) in
-                        unresolved.foreign_unknown.iter()
-                    {
-                        if *ty_stub != unresolved_type_id || item_name != name {
-                            continue;
-                        }
-                        let dep_pkg = resolve.package_names[pkg_name];
-                        if let Some(type_id) = resolve.packages[dep_pkg].types.get(name).copied() {
-                            mapped = Some(type_id);
-                        } else {
-                            // Resolved as an interface — abandon this type stub.
-                            mapped = None;
-                        }
-                        break;
-                    }
-                    assert_eq!(self.types.len(), unresolved_type_id.index());
-                    match mapped {
-                        Some(type_id) => self.types.push(Some(type_id)),
+                    let type_id = match pkg.types.get(name) {
+                        Some(id) => *id,
                         None => {
-                            // Either abandoned (resolved as interface) or missing.
-                            // Missing is already reported when processing interfaces.
-                            self.types.push(None);
-                            let _ = span;
+                            let msg = if pkg.interfaces.contains_key(name) {
+                                format!("name `{name}` is defined as an interface, not a type")
+                            } else if pkg.worlds.contains_key(name) {
+                                format!("name `{name}` is defined as a world, not a type")
+                            } else {
+                                format!("type `{name}` not defined in package `{}`", pkg.name)
+                            };
+                            return Err(ResolveError::new_semantic(span, msg));
                         }
-                    }
+                    };
+                    assert_eq!(self.types.len(), unresolved_type_id.index());
+                    self.types.push(Some(type_id));
                 }
                 TypeOwner::World(_) | TypeOwner::Package(_) => unreachable!(),
             }

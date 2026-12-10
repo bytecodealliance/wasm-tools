@@ -1,4 +1,4 @@
-interface or type `missing` not found in package `local:types`
+interface 'missing' not found in package 'local:types'
      --> tests/ui/parse-fail/package-scope-use-missing.wit:3:17
       |
     3 | use local:types/missing;

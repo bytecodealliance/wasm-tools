@@ -1,0 +1,5 @@
+type `point` not defined in package `local:types`
+     --> tests/ui/parse-fail/package-scope-foreign-type-missing.wit:3:17
+      |
+    3 | use local:types/point;
+      |                 ^----
