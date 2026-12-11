@@ -1,0 +1,5 @@
+name `point` is defined as a type, not an interface
+     --> tests/ui/parse-fail/package-scope-use-type-as-iface-foreign.wit:4:19
+      |
+    4 |   use local:types/point.{x};
+      |                   ^----

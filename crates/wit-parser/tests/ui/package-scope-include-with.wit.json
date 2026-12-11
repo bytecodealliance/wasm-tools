@@ -1,0 +1,118 @@
+{
+  "worlds": [
+    {
+      "name": "base",
+      "imports": {
+        "point": {
+          "type": 1
+        },
+        "move-to": {
+          "function": {
+            "name": "move-to",
+            "kind": "freestanding",
+            "params": [
+              {
+                "name": "p",
+                "type": 1
+              }
+            ]
+          }
+        }
+      },
+      "exports": {},
+      "package": 0
+    },
+    {
+      "name": "w",
+      "imports": {
+        "point": {
+          "type": 2
+        },
+        "place": {
+          "function": {
+            "name": "place",
+            "kind": "freestanding",
+            "params": [
+              {
+                "name": "p",
+                "type": 2
+              }
+            ]
+          }
+        }
+      },
+      "exports": {
+        "trail": {
+          "function": {
+            "name": "trail",
+            "kind": "freestanding",
+            "params": [],
+            "result": 3
+          }
+        }
+      },
+      "package": 0
+    }
+  ],
+  "interfaces": [],
+  "types": [
+    {
+      "name": "point",
+      "kind": {
+        "record": {
+          "fields": [
+            {
+              "name": "x",
+              "type": "u32"
+            },
+            {
+              "name": "y",
+              "type": "u32"
+            }
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "world": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "world": 1
+      }
+    },
+    {
+      "name": null,
+      "kind": {
+        "list": 2
+      },
+      "owner": null
+    }
+  ],
+  "packages": [
+    {
+      "name": "local:demo",
+      "interfaces": {},
+      "worlds": {
+        "base": 0,
+        "w": 1
+      },
+      "types": {
+        "point": 0
+      }
+    }
+  ]
+}

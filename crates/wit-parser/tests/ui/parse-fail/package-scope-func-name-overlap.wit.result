@@ -1,0 +1,5 @@
+function `style` conflicts with package-scope type `style`
+     --> tests/ui/parse-fail/package-scope-func-name-overlap.wit:10:3
+      |
+   10 |   style: func() -> style;
+      |   ^----

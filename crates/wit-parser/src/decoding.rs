@@ -283,6 +283,7 @@ impl ComponentInfo {
                 docs: Docs::default(),
                 interfaces,
                 worlds,
+                types: Default::default(),
             }
         } else {
             bail!("no exported component type found");
@@ -326,6 +327,7 @@ impl ComponentInfo {
             },
             docs: Default::default(),
             worlds: [(world_name.to_string(), world)].into_iter().collect(),
+            types: Default::default(),
             interfaces: Default::default(),
         };
 
@@ -495,6 +497,7 @@ pub fn decode_world(wasm: &[u8]) -> Result<(Resolve, WorldId)> {
         name,
         interfaces,
         worlds,
+        types: Default::default(),
         docs: Default::default(),
     })?;
     // The package decoded here should only have a single world so extract that
@@ -574,6 +577,7 @@ impl WitPackageDecoder<'_> {
             docs: Default::default(),
             interfaces: Default::default(),
             worlds: Default::default(),
+            types: Default::default(),
         };
 
         let mut fields = PackageFields {
@@ -1005,6 +1009,7 @@ impl WitPackageDecoder<'_> {
                 docs: Default::default(),
                 interfaces: Default::default(),
                 worlds: Default::default(),
+                types: Default::default(),
             });
         let interface = *package
             .interfaces
@@ -1714,6 +1719,7 @@ impl WitPackageDecoder<'_> {
             name,
             interfaces,
             worlds,
+            types: _,
             docs,
         } = package;
 
@@ -1729,6 +1735,7 @@ impl WitPackageDecoder<'_> {
                     name: name.clone(),
                     interfaces: Default::default(),
                     worlds: Default::default(),
+                    types: Default::default(),
                     docs,
                 });
                 self.resolve.package_names.insert(name, id);

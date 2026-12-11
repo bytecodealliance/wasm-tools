@@ -201,6 +201,20 @@ pub trait ValtypeEncoder<'a> {
                     return Ok(ComponentValType::Type(index));
                 }
 
+                // A package-scope type is encoded as if owned by the current
+                // interface or world, so a same-named alias of one reuses its
+                // index instead of exporting the name twice.
+                if let TypeDefKind::Type(Type::Id(other)) = ty.kind {
+                    let other_ty = &resolve.types[other];
+                    if matches!(other_ty.owner, TypeOwner::Package(_)) && other_ty.name == ty.name {
+                        let encoded = self.encode_valtype(resolve, &Type::Id(other))?;
+                        if let ComponentValType::Type(index) = encoded {
+                            self.type_encoding_maps().insert(resolve, id, index);
+                        }
+                        return Ok(encoded);
+                    }
+                }
+
                 // ... and failing all that insert the type export.
                 let mut encoded = match &ty.kind {
                     TypeDefKind::Record(r) => self.encode_record(resolve, r)?,

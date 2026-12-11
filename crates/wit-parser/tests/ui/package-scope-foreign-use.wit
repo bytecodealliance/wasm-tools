@@ -1,0 +1,21 @@
+package local:consumer;
+
+use local:types/point;
+
+interface api {
+  move-to: func(p: point);
+}
+
+world w {
+  export api;
+}
+
+package local:types {
+  record point {
+    x: u32,
+    y: u32,
+  }
+
+  interface unused {
+  }
+}

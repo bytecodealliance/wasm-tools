@@ -1,0 +1,257 @@
+{
+  "worlds": [
+    {
+      "name": "w",
+      "imports": {
+        "host": {
+          "interface": {
+            "id": 1
+          }
+        }
+      },
+      "exports": {
+        "interface-0": {
+          "interface": {
+            "id": 0
+          }
+        }
+      },
+      "package": 0
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "api",
+      "types": {
+        "point": 5,
+        "direction": 6,
+        "path": 7,
+        "shape": 8,
+        "style": 9
+      },
+      "functions": {
+        "move-to": {
+          "name": "move-to",
+          "kind": "freestanding",
+          "params": [
+            {
+              "name": "p",
+              "type": 5
+            }
+          ]
+        },
+        "heading": {
+          "name": "heading",
+          "kind": "freestanding",
+          "params": [],
+          "result": 6
+        },
+        "trail": {
+          "name": "trail",
+          "kind": "freestanding",
+          "params": [],
+          "result": 7
+        },
+        "draw": {
+          "name": "draw",
+          "kind": "freestanding",
+          "params": [
+            {
+              "name": "s",
+              "type": 8
+            },
+            {
+              "name": "style",
+              "type": 9
+            }
+          ]
+        }
+      },
+      "package": 0
+    },
+    {
+      "name": null,
+      "types": {
+        "point": 10
+      },
+      "functions": {
+        "place": {
+          "name": "place",
+          "kind": "freestanding",
+          "params": [
+            {
+              "name": "p",
+              "type": 10
+            }
+          ]
+        }
+      },
+      "package": 0
+    }
+  ],
+  "types": [
+    {
+      "name": "point",
+      "kind": {
+        "record": {
+          "fields": [
+            {
+              "name": "x",
+              "type": "u32"
+            },
+            {
+              "name": "y",
+              "type": "u32"
+            }
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "shape",
+      "kind": {
+        "variant": {
+          "cases": [
+            {
+              "name": "circle",
+              "type": "u32"
+            },
+            {
+              "name": "rect",
+              "type": 0
+            }
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "style",
+      "kind": {
+        "flags": {
+          "flags": [
+            {
+              "name": "bold"
+            },
+            {
+              "name": "italic"
+            }
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "direction",
+      "kind": {
+        "enum": {
+          "cases": [
+            {
+              "name": "north"
+            },
+            {
+              "name": "south"
+            },
+            {
+              "name": "east"
+            },
+            {
+              "name": "west"
+            }
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "path",
+      "kind": {
+        "list": 0
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "direction",
+      "kind": {
+        "type": 3
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "path",
+      "kind": {
+        "type": 4
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "shape",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "style",
+      "kind": {
+        "type": 2
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "point",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 1
+      }
+    }
+  ],
+  "packages": [
+    {
+      "name": "local:demo",
+      "interfaces": {
+        "api": 0
+      },
+      "worlds": {
+        "w": 0
+      },
+      "types": {
+        "point": 0,
+        "shape": 1,
+        "style": 2,
+        "direction": 3,
+        "path": 4
+      }
+    }
+  ]
+}

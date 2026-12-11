@@ -1,6 +1,6 @@
 use anyhow::{Result, anyhow, bail};
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Display;
 use std::mem;
 use std::ops::Deref;
@@ -68,8 +68,8 @@ impl<O: Output> WitPrinter<O> {
         pkg: PackageId,
         is_main: bool,
     ) -> Result<()> {
-        let pkg = &resolve.packages[pkg];
-        self.print_package_outer(pkg)?;
+        let package = &resolve.packages[pkg];
+        self.print_package_outer(package)?;
 
         if is_main {
             self.output.semicolon();
@@ -78,7 +78,20 @@ impl<O: Output> WitPrinter<O> {
             self.output.indent_start();
         }
 
-        for (name, id) in pkg.interfaces.iter() {
+        self.print_foreign_type_uses(resolve, pkg)?;
+
+        for id in package.types.values() {
+            let ty = &resolve.types[*id];
+            self.print_docs(&ty.docs);
+            self.print_stability(&ty.stability);
+            self.print_external_id(ty.external_id.as_deref());
+            self.declare_type(resolve, &Type::Id(*id))?;
+            if is_main {
+                self.output.newline();
+            }
+        }
+
+        for (name, id) in package.interfaces.iter() {
             self.print_interface_outer(resolve, *id, name)?;
             self.output.indent_start();
             self.print_interface(resolve, *id)?;
@@ -88,7 +101,7 @@ impl<O: Output> WitPrinter<O> {
             }
         }
 
-        for (name, id) in pkg.worlds.iter() {
+        for (name, id) in package.worlds.iter() {
             self.print_docs(&resolve.worlds[*id].docs);
             self.print_stability(&resolve.worlds[*id].stability);
             self.output.keyword("world");
@@ -100,6 +113,52 @@ impl<O: Output> WitPrinter<O> {
         }
         if !is_main {
             self.output.indent_end();
+        }
+        Ok(())
+    }
+
+    /// Emit toplevel `use ns:pkg/name [as x];` for foreign package-scope types
+    /// that this package's types, interfaces, or worlds refer to.
+    fn print_foreign_type_uses(&mut self, resolve: &Resolve, pkg: PackageId) -> Result<()> {
+        let mut uses = ForeignTypeUses {
+            resolve,
+            pkg,
+            seen: HashSet::new(),
+            uses: BTreeSet::new(),
+        };
+        let package = &resolve.packages[pkg];
+        for (_, &id) in package.types.iter() {
+            uses.visit_type_id(resolve, id);
+        }
+        for (_, &id) in package.interfaces.iter() {
+            uses.visit_interface(resolve, id);
+        }
+        for (_, &id) in package.worlds.iter() {
+            let world = &resolve.worlds[id];
+            for (_, item) in world.imports.iter().chain(world.exports.iter()) {
+                match item {
+                    WorldItem::Interface { id, .. } => {
+                        if resolve.interfaces[*id].package == Some(pkg) {
+                            uses.visit_interface(resolve, *id);
+                        }
+                    }
+                    _ => uses.visit_world_item(resolve, item),
+                }
+            }
+        }
+
+        for (_, name, local, owner) in uses.uses {
+            self.output.keyword("use");
+            self.output.str(" ");
+            self.print_path_to_package_type(resolve, owner, &name)?;
+            if local != name {
+                self.output.str(" ");
+                self.output.keyword("as");
+                self.output.str(" ");
+                self.print_name_type(&local, TypeKind::TypeAlias);
+            }
+            self.output.semicolon();
+            self.output.newline();
         }
         Ok(())
     }
@@ -191,6 +250,12 @@ impl<O: Output> WitPrinter<O> {
         types: impl Iterator<Item = (&'a str, TypeId)>,
         resource_funcs: &HashMap<TypeId, Vec<&Function>>,
     ) -> Result<()> {
+        let my_pkg = match owner {
+            TypeOwner::Interface(id) => resolve.interfaces[id].package.unwrap(),
+            TypeOwner::World(id) => resolve.worlds[id].package.unwrap(),
+            TypeOwner::Package(_) | TypeOwner::None => unreachable!(),
+        };
+
         // Partition types defined in this interface into either those imported
         // from foreign interfaces or those defined locally.
         let mut types_to_declare = Vec::new();
@@ -204,6 +269,17 @@ impl<O: Output> WitPrinter<O> {
                 let other = &resolve.types[other];
                 match other.owner {
                     TypeOwner::None => {}
+
+                    // Package-scope types are visible by name throughout their
+                    // package. A same-named alias is implicit, a renamed alias
+                    // within the package is a `type` declaration, and aliases
+                    // of foreign package types are hoisted to the toplevel
+                    // `use` statements of the package.
+                    TypeOwner::Package(pkg) => {
+                        if pkg != my_pkg || other.name.as_deref() == Some(name) {
+                            continue;
+                        }
+                    }
 
                     // `use` is only applicable when the owner of the current
                     // set of types is different than the owner of `other`. Once
@@ -238,11 +314,6 @@ impl<O: Output> WitPrinter<O> {
         }
 
         // Generate a `use` statement for all imported types.
-        let my_pkg = match owner {
-            TypeOwner::Interface(id) => resolve.interfaces[id].package.unwrap(),
-            TypeOwner::World(id) => resolve.worlds[id].package.unwrap(),
-            TypeOwner::None => unreachable!(),
-        };
         for (owner, ty, tys) in types_to_import {
             self.any_items = true;
             self.print_stability(&ty.stability);
@@ -583,6 +654,24 @@ impl<O: Output> WitPrinter<O> {
             if let Some(version) = &pkg.version {
                 self.print_name_type(&format!("@{version}"), TypeKind::VersionPath);
             }
+        }
+        Ok(())
+    }
+
+    fn print_path_to_package_type(
+        &mut self,
+        resolve: &Resolve,
+        package: PackageId,
+        type_name: &str,
+    ) -> Result<()> {
+        let pkg = &resolve.packages[package].name;
+        self.print_name_type(&pkg.namespace, TypeKind::NamespacePath);
+        self.output.str(":");
+        self.print_name_type(&pkg.name, TypeKind::PackageNamePath);
+        self.output.str("/");
+        self.print_name_type(type_name, TypeKind::TypeImport);
+        if let Some(version) = &pkg.version {
+            self.print_name_type(&format!("@{version}"), TypeKind::VersionPath);
         }
         Ok(())
     }
@@ -1560,5 +1649,69 @@ impl From<OutputToString> for String {
 impl Display for OutputToString {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.output.fmt(f)
+    }
+}
+
+/// Collects the foreign package-scope types referred to from within a package,
+/// keyed by (package name, type name, local name).
+struct ForeignTypeUses<'a> {
+    resolve: &'a Resolve,
+    pkg: PackageId,
+    seen: HashSet<TypeId>,
+    uses: BTreeSet<(String, String, String, PackageId)>,
+}
+
+impl ForeignTypeUses<'_> {
+    fn insert(&mut self, pkg: PackageId, name: &str, local: &str) {
+        self.uses.insert((
+            self.resolve.packages[pkg].name.to_string(),
+            name.to_string(),
+            local.to_string(),
+            pkg,
+        ));
+    }
+}
+
+impl TypeIdVisitor for ForeignTypeUses<'_> {
+    fn before_visit_type_id(&mut self, id: TypeId) -> bool {
+        if !self.seen.insert(id) {
+            return false;
+        }
+        let resolve = self.resolve;
+        let ty = &resolve.types[id];
+        let local = match ty.owner {
+            TypeOwner::Package(pkg) => {
+                if pkg == self.pkg {
+                    return true;
+                }
+                if let Some(name) = &ty.name {
+                    self.insert(pkg, name, name);
+                }
+                return false;
+            }
+            TypeOwner::Interface(i) => {
+                if resolve.interfaces[i].package != Some(self.pkg) {
+                    return false;
+                }
+                ty.name.as_deref()
+            }
+            TypeOwner::World(w) => {
+                if resolve.worlds[w].package != Some(self.pkg) {
+                    return false;
+                }
+                ty.name.as_deref()
+            }
+            TypeOwner::None => None,
+        };
+        if let (Some(local), TypeDefKind::Type(Type::Id(other))) = (local, &ty.kind) {
+            let other = &resolve.types[*other];
+            if let (TypeOwner::Package(pkg), Some(name)) = (other.owner, &other.name) {
+                if pkg != self.pkg {
+                    self.insert(pkg, name, local);
+                    return false;
+                }
+            }
+        }
+        true
     }
 }

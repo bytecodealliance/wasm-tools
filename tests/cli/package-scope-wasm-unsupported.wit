@@ -1,0 +1,12 @@
+// FAIL: component wit % --wasm
+
+package local:demo;
+
+record point {
+  x: u32,
+  y: u32,
+}
+
+interface shapes {
+  move-to: func(p: point);
+}

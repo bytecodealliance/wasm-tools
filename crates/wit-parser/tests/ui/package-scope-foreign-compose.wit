@@ -1,0 +1,25 @@
+package local:consumer;
+
+use local:types/point;
+
+record bin {
+  p: point,
+}
+
+interface api {
+  wrap: func(b: bin);
+}
+
+world w {
+  export api;
+}
+
+package local:types {
+  record point {
+    x: u32,
+    y: u32,
+  }
+
+  interface unused {
+  }
+}

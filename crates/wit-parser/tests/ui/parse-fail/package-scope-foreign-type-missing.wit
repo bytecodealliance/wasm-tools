@@ -1,0 +1,11 @@
+package local:consumer;
+
+use local:types/point;
+
+interface api {
+  f: func(p: point);
+}
+
+package local:types {
+  interface unused {}
+}

@@ -108,9 +108,9 @@ pub struct Resolve {
 
 /// A WIT package within a `Resolve`.
 ///
-/// A package is a collection of interfaces and worlds. Packages additionally
-/// have a unique identifier that affects generated components and uniquely
-/// identifiers this particular package.
+/// A package is a collection of interfaces, worlds, and package-scope types.
+/// Packages additionally have a unique identifier that affects generated
+/// components and uniquely identifiers this particular package.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Package {
@@ -129,6 +129,19 @@ pub struct Package {
     /// All worlds contained in this package, keyed by the world's name.
     #[cfg_attr(feature = "serde", serde(serialize_with = "serialize_id_map"))]
     pub worlds: IndexMap<String, WorldId>,
+
+    /// Types declared at package scope, keyed by the type's kebab-name.
+    ///
+    /// These share the same top-level name space as [`Self::interfaces`] and
+    /// [`Self::worlds`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(
+            serialize_with = "serialize_id_map",
+            skip_serializing_if = "IndexMap::is_empty"
+        )
+    )]
+    pub types: IndexMap<String, TypeId>,
 }
 
 pub type PackageId = Id<Package>;
@@ -528,6 +541,7 @@ impl Resolve {
             world_map,
             interfaces_to_add,
             worlds_to_add,
+            types_to_add,
             ..
         } = map;
 
@@ -706,6 +720,9 @@ impl Resolve {
                     for (_, id) in pkg.worlds.iter_mut() {
                         *id = remap.map_world(*id, Default::default())?;
                     }
+                    for (_, id) in pkg.types.iter_mut() {
+                        *id = remap.map_type(*id, Default::default())?;
+                    }
                     self.packages.alloc(pkg)
                 }
             };
@@ -747,6 +764,7 @@ impl Resolve {
             match &mut self.types[id].owner {
                 TypeOwner::Interface(id) => *id = remap.map_interface(*id, Default::default())?,
                 TypeOwner::World(id) => *id = remap.map_world(*id, Default::default())?,
+                TypeOwner::Package(id) => *id = remap.packages[id.index()],
                 TypeOwner::None => {}
             }
         }
@@ -765,6 +783,12 @@ impl Resolve {
             let prev = self.packages[pkg]
                 .worlds
                 .insert(name, remap.map_world(world, Default::default())?);
+            assert!(prev.is_none());
+        }
+        for (name, pkg, ty) in types_to_add {
+            let prev = self.packages[pkg]
+                .types
+                .insert(name, remap.map_type(ty, Default::default())?);
             assert!(prev.is_none());
         }
 
@@ -1623,6 +1647,7 @@ impl Resolve {
         } else {
             match other.owner {
                 TypeOwner::Interface(id) => Some(id),
+                TypeOwner::Package(_) => None,
                 _ => unreachable!(),
             }
         }
@@ -1811,6 +1836,11 @@ impl Resolve {
                     assert!(self.worlds.get(id).is_some());
                     assert!(world_types[id.index()].contains(&ty_id));
                 }
+                TypeOwner::Package(id) => {
+                    assert!(self.packages.get(id).is_some());
+                    let name = ty.name.as_ref().expect("package type must be named");
+                    assert_eq!(self.packages[id].types.get(name), Some(&ty_id));
+                }
                 TypeOwner::None => {}
             }
         }
@@ -1952,10 +1982,15 @@ impl Resolve {
         // imported into this world.
         let ty = &self.types[ty];
         if let TypeDefKind::Type(Type::Id(other)) = ty.kind {
-            if let TypeOwner::Interface(id) = self.types[other].owner {
-                let key = WorldKey::Interface(id);
-                assert!(world.imports.contains_key(&key));
-                return;
+            match self.types[other].owner {
+                TypeOwner::Interface(id) => {
+                    let key = WorldKey::Interface(id);
+                    assert!(world.imports.contains_key(&key));
+                    return;
+                }
+                // Package-scope types are visible without being imported.
+                TypeOwner::Package(_) => return,
+                TypeOwner::World(_) | TypeOwner::None => {}
             }
         }
 
@@ -3456,6 +3491,35 @@ pub struct Remap {
     type_has_borrow: Vec<Option<bool>>,
 }
 
+/// Returns the target of `id` if it's an alias of a package-scope type.
+fn package_type_alias(resolve: &Resolve, id: TypeId) -> Option<TypeId> {
+    match resolve.types[id].kind {
+        TypeDefKind::Type(Type::Id(other))
+            if matches!(resolve.types[other].owner, TypeOwner::Package(_)) =>
+        {
+            Some(other)
+        }
+        _ => None,
+    }
+}
+
+/// Returns whether anything within `unresolved` refers to the foreign interface
+/// stub `id`.
+fn foreign_interface_is_used(unresolved: &UnresolvedPackage, id: InterfaceId) -> bool {
+    let owned_type = unresolved
+        .types
+        .iter()
+        .any(|(_, ty)| ty.owner == TypeOwner::Interface(id));
+    let world_item = unresolved.worlds.iter().any(|(_, world)| {
+        world
+            .imports
+            .values()
+            .chain(world.exports.values())
+            .any(|item| matches!(item, WorldItem::Interface { id: i, .. } if *i == id))
+    });
+    owned_type || world_item
+}
+
 fn apply_map<T>(map: &[Option<Id<T>>], id: Id<T>, desc: &str, span: Span) -> ResolveResult<Id<T>> {
     match map.get(id.index()) {
         Some(Some(id)) => Ok(*id),
@@ -3535,6 +3599,7 @@ impl Remap {
             docs: unresolved.docs.clone(),
             interfaces: Default::default(),
             worlds: Default::default(),
+            types: Default::default(),
         });
         assert!(
             !resolve.package_names.contains_key(&unresolved.name),
@@ -3606,16 +3671,23 @@ impl Remap {
         }
 
         // Now that interfaces are identified go back through the types and
-        // update their interface owners.
+        // update their interface owners. Package-owned types carry a
+        // placeholder package id which is replaced here as well.
         for id in self.types.iter().skip(foreign_types) {
             let id = match id {
                 Some(id) => *id,
                 None => continue,
             };
-            let span = resolve.types[id].span;
-            match &mut resolve.types[id].owner {
+            let ty = &mut resolve.types[id];
+            match &mut ty.owner {
                 TypeOwner::Interface(iface_id) => {
-                    *iface_id = self.map_interface_for_type(*iface_id, span)?;
+                    *iface_id = self.map_interface_for_type(*iface_id, ty.span)?;
+                }
+                TypeOwner::Package(pkg) => {
+                    *pkg = pkgid;
+                    let name = ty.name.clone().unwrap();
+                    let prev = resolve.packages[pkgid].types.insert(name, id);
+                    assert!(prev.is_none());
                 }
                 TypeOwner::World(_) | TypeOwner::None => {}
             }
@@ -3652,7 +3724,7 @@ impl Remap {
                 TypeOwner::World(world_id) => {
                     *world_id = self.map_world_for_type(*world_id, span)?;
                 }
-                TypeOwner::Interface(_) | TypeOwner::None => {}
+                TypeOwner::Interface(_) | TypeOwner::Package(_) | TypeOwner::None => {}
             }
         }
 
@@ -3720,6 +3792,7 @@ impl Remap {
         // used in the loops below.
         let mut world_to_package = HashMap::new();
         let mut interface_to_package = HashMap::new();
+        let mut type_to_package = HashMap::new();
         for (i, (pkg_name, worlds_or_ifaces)) in unresolved.foreign_deps.iter().enumerate() {
             for (name, (item, stabilities)) in worlds_or_ifaces {
                 match item {
@@ -3734,6 +3807,13 @@ impl Remap {
                         let prev = world_to_package.insert(
                             *unresolved_world_id,
                             (pkg_name, name, unresolved.foreign_dep_spans[i], stabilities),
+                        );
+                        assert!(prev.is_none());
+                    }
+                    AstItem::Type(unresolved_type_id) => {
+                        let prev = type_to_package.insert(
+                            *unresolved_type_id,
+                            (pkg_name, name, unresolved.foreign_dep_spans[i]),
                         );
                         assert!(prev.is_none());
                     }
@@ -3753,7 +3833,7 @@ impl Remap {
 
         // Finally, iterate over all foreign-defined types and determine
         // what they map to.
-        self.process_foreign_types(unresolved, pkgid, resolve)?;
+        self.process_foreign_types(unresolved, &type_to_package, pkgid, resolve)?;
 
         for (id, span) in unresolved.required_resource_types.iter() {
             // Note that errors are ignored here because an error represents a
@@ -3831,13 +3911,30 @@ impl Remap {
                 continue;
             }
 
-            let iface_id = pkg.interfaces.get(interface).copied().ok_or_else(|| {
-                ResolveError::from(ResolveErrorKind::InterfaceNotFound {
-                    span: iface_span,
-                    requested: interface.to_string(),
-                    package: pkg.name.clone(),
-                })
-            })?;
+            let iface_id = match pkg.interfaces.get(interface) {
+                Some(id) => *id,
+                // A top-level `use` of a package-scope type which is never
+                // used is allocated as an interface; it binds nothing.
+                None if pkg.types.contains_key(interface)
+                    && !foreign_interface_is_used(unresolved, unresolved_iface_id) =>
+                {
+                    self.interfaces.push(None);
+                    continue;
+                }
+                None if pkg.types.contains_key(interface) => {
+                    return Err(ResolveError::new_semantic(
+                        iface_span,
+                        format!("name `{interface}` is defined as a type, not an interface"),
+                    ));
+                }
+                None => {
+                    return Err(ResolveError::from(ResolveErrorKind::InterfaceNotFound {
+                        span: iface_span,
+                        requested: interface.to_string(),
+                        package: pkg.name.clone(),
+                    }));
+                }
+            };
             assert_eq!(self.interfaces.len(), unresolved_iface_id.index());
             self.interfaces.push(Some(iface_id));
         }
@@ -3915,6 +4012,7 @@ impl Remap {
     fn process_foreign_types(
         &mut self,
         unresolved: &UnresolvedPackage,
+        type_to_package: &HashMap<TypeId, (&PackageName, &String, Span)>,
         pkgid: PackageId,
         resolve: &mut Resolve,
     ) -> ResolveResult<()> {
@@ -3933,24 +4031,53 @@ impl Remap {
                 continue;
             }
 
-            let unresolved_iface_id = match unresolved_ty.owner {
-                TypeOwner::Interface(id) => id,
-                _ => unreachable!(),
-            };
-            let iface_id = self.map_interface(unresolved_iface_id, Default::default())?;
-            let name = unresolved_ty.name.as_ref().unwrap();
-            let span = unresolved.unknown_type_spans[unresolved_type_id.index()];
-            let type_id = *resolve.interfaces[iface_id]
-                .types
-                .get(name)
-                .ok_or_else(|| {
-                    ResolveError::new_semantic(
-                        span,
-                        format!("type `{name}` not defined in interface"),
-                    )
-                })?;
-            assert_eq!(self.types.len(), unresolved_type_id.index());
-            self.types.push(Some(type_id));
+            match unresolved_ty.owner {
+                TypeOwner::Interface(unresolved_iface_id) => {
+                    let iface_id = self.map_interface(unresolved_iface_id, Default::default())?;
+                    let name = unresolved_ty.name.as_ref().unwrap();
+                    let span = unresolved.unknown_type_spans[unresolved_type_id.index()];
+                    let type_id =
+                        *resolve.interfaces[iface_id]
+                            .types
+                            .get(name)
+                            .ok_or_else(|| {
+                                ResolveError::new_semantic(
+                                    span,
+                                    format!("type `{name}` not defined in interface"),
+                                )
+                            })?;
+                    assert_eq!(self.types.len(), unresolved_type_id.index());
+                    self.types.push(Some(type_id));
+                }
+                TypeOwner::None => {
+                    let (pkg_name, name, pkg_span) = type_to_package[&unresolved_type_id];
+                    let dep = resolve.package_names.get(pkg_name).ok_or_else(|| {
+                        ResolveError::from(ResolveErrorKind::PackageNotFound {
+                            span: pkg_span,
+                            requested: pkg_name.clone(),
+                            known: resolve.package_names.keys().cloned().collect(),
+                        })
+                    })?;
+                    let pkg = &resolve.packages[*dep];
+                    let span = unresolved.unknown_type_spans[unresolved_type_id.index()];
+                    let type_id = match pkg.types.get(name) {
+                        Some(id) => *id,
+                        None => {
+                            let msg = if pkg.interfaces.contains_key(name) {
+                                format!("name `{name}` is defined as an interface, not a type")
+                            } else if pkg.worlds.contains_key(name) {
+                                format!("name `{name}` is defined as a world, not a type")
+                            } else {
+                                format!("type `{name}` not defined in package `{}`", pkg.name)
+                            };
+                            return Err(ResolveError::new_semantic(span, msg));
+                        }
+                    };
+                    assert_eq!(self.types.len(), unresolved_type_id.index());
+                    self.types.push(Some(type_id));
+                }
+                TypeOwner::World(_) | TypeOwner::Package(_) => unreachable!(),
+            }
         }
         for (_, ty) in unresolved.types.iter().skip(self.types.len()) {
             if let TypeDefKind::Unknown = ty.kind {
@@ -4158,6 +4285,9 @@ impl Remap {
             // Update the `id` eagerly here so `item.stability(..)` below
             // works.
             if let WorldItem::Type { id, .. } = &mut item {
+                if self.types[id.index()].is_none() {
+                    continue;
+                }
                 *id = self.map_type(*id, span)?;
             }
             let stability = item.stability(resolve);
@@ -4399,8 +4529,24 @@ impl Remap {
                 // the function's own original name needs to be updated, so
                 // reflect the change not only in the world key but additionally
                 // in the function itself.
-                let mut new_item = item.1.clone();
                 let key = WorldKey::Name(n.clone());
+
+                // Two includes may import the same package-scope type under
+                // the same name, which isn't a conflict.
+                if let WorldItem::Type { id, .. } = item.1 {
+                    let target = package_type_alias(cloner.resolve, *id);
+                    let prev = get_items(cloner.resolve).get(&key).cloned();
+                    if let (Some(target), Some(WorldItem::Type { id: prev_id, .. })) =
+                        (target, prev)
+                    {
+                        if package_type_alias(cloner.resolve, prev_id) == Some(target) {
+                            cloner.maps.types.insert(*id, prev_id);
+                            return Ok(());
+                        }
+                    }
+                }
+
+                let mut new_item = item.1.clone();
                 cloner.world_item(&key, &mut new_item);
                 match &mut new_item {
                     WorldItem::Function(f) => f.name = n.clone(),
@@ -4579,6 +4725,7 @@ struct MergeMap<'a> {
     /// * The ID within `from` of the item being added.
     interfaces_to_add: Vec<(String, PackageId, InterfaceId)>,
     worlds_to_add: Vec<(String, PackageId, WorldId)>,
+    types_to_add: Vec<(String, PackageId, TypeId)>,
 
     /// Which `Resolve` is being merged from.
     from: &'a Resolve,
@@ -4596,6 +4743,7 @@ impl<'a> MergeMap<'a> {
             world_map: Default::default(),
             interfaces_to_add: Default::default(),
             worlds_to_add: Default::default(),
+            types_to_add: Default::default(),
             from,
             into,
         }
@@ -4638,6 +4786,12 @@ impl<'a> MergeMap<'a> {
             let into_interface_id = match into.interfaces.get(name) {
                 Some(id) => *id,
                 None => {
+                    if into.types.contains_key(name) || into.worlds.contains_key(name) {
+                        bail!(
+                            "failed to add interface `{name}`: package already has a \
+                             type or world with that name"
+                        );
+                    }
                     log::trace!("adding unique interface {name}");
                     self.interfaces_to_add
                         .push((name.clone(), into_id, *from_interface_id));
@@ -4654,6 +4808,12 @@ impl<'a> MergeMap<'a> {
             let into_world_id = match into.worlds.get(name) {
                 Some(id) => *id,
                 None => {
+                    if into.types.contains_key(name) || into.interfaces.contains_key(name) {
+                        bail!(
+                            "failed to add world `{name}`: package already has a \
+                             type or interface with that name"
+                        );
+                    }
                     log::trace!("adding unique world {name}");
                     self.worlds_to_add
                         .push((name.clone(), into_id, *from_world_id));
@@ -4664,6 +4824,30 @@ impl<'a> MergeMap<'a> {
             log::trace!("merging duplicate worlds {name}");
             self.build_world(*from_world_id, into_world_id)
                 .with_context(|| format!("failed to merge world `{name}`"))?;
+        }
+
+        for (name, from_type_id) in from.types.iter() {
+            let into_type_id = match into.types.get(name) {
+                Some(id) => *id,
+                None => {
+                    if into.interfaces.contains_key(name) || into.worlds.contains_key(name) {
+                        bail!(
+                            "failed to add package type `{name}`: package already has an \
+                             interface or world with that name"
+                        );
+                    }
+                    log::trace!("adding unique package type {name}");
+                    self.types_to_add
+                        .push((name.clone(), into_id, *from_type_id));
+                    continue;
+                }
+            };
+
+            log::trace!("merging duplicate package types {name}");
+            let prev = self.type_map.insert(*from_type_id, into_type_id);
+            assert!(prev.is_none());
+            self.build_type_id(*from_type_id, into_type_id)
+                .with_context(|| format!("failed to merge package type `{name}`"))?;
         }
 
         Ok(())
