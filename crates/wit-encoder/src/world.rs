@@ -1,6 +1,8 @@
 use std::fmt;
 
-use crate::{Docs, Include, Interface, Render, RenderOpts, StandaloneFunc, Use, ident::Ident};
+use crate::{
+    Docs, Include, Interface, Render, RenderOpts, StandaloneFunc, TypeDef, Use, ident::Ident,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -198,6 +200,7 @@ impl Render for World {
                     render_function(f, opts, function)?;
                 }
                 WorldItem::Include(include) => include.render(f, opts)?,
+                WorldItem::TypeDef(type_def) => type_def.render(f, opts)?,
             }
         }
         let opts = &opts.outdent();
@@ -230,6 +233,9 @@ pub enum WorldItem {
 
     /// Include type
     Include(Include),
+
+    /// A type declared in this world, such as `type alias = other;`.
+    TypeDef(TypeDef),
 }
 
 impl WorldItem {
