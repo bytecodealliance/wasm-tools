@@ -69,8 +69,8 @@
 
 use super::{RecGroupId, TypeAlloc, TypeList};
 use crate::{
-    CompositeInnerType, CompositeType, Error, PackedIndex, RecGroup, Result, StorageType,
-    UnpackedIndex, ValType, WasmFeatures, require_feature,
+    CompositeInnerType, CompositeType, Error, FeatureSet, PackedIndex, RecGroup, Result,
+    StorageType, UnpackedIndex, ValType, require_feature,
     types::{CoreTypeId, TypeIdentifier},
 };
 
@@ -78,13 +78,13 @@ pub(crate) trait InternRecGroup {
     fn add_type_id(&mut self, id: CoreTypeId);
     fn type_id_at(&self, idx: u32, offset: u64) -> Result<CoreTypeId>;
     fn types_len(&self) -> u32;
-    fn features(&self) -> &WasmFeatures;
 
     /// Canonicalize the rec group and return its id and whether it is a new group
     /// (we added its types to the `TypeAlloc`) or not (we deduplicated it with an
     /// existing canonical rec group).
-    fn canonicalize_and_intern_rec_group(
+    fn canonicalize_and_intern_rec_group<F: FeatureSet>(
         &mut self,
+        features: F,
         types: &mut TypeAlloc,
         mut rec_group: RecGroup,
         offset: u64,
@@ -95,7 +95,7 @@ pub(crate) trait InternRecGroup {
         debug_assert!(rec_group.is_explicit_rec_group() || rec_group.types().len() == 1);
         if rec_group.is_explicit_rec_group() {
             require_feature::gc(
-                *self.features(),
+                features.features(),
                 "rec group usage requires `gc` proposal to be enabled",
                 offset,
             )?;
@@ -107,11 +107,12 @@ pub(crate) trait InternRecGroup {
                 bail!(offset, "multiple supertypes");
             }
         }
-        if self.features().needs_type_canonicalization() {
-            TypeCanonicalizer::new(self, offset).canonicalize_rec_group(&mut rec_group)?;
+        if features.features().needs_type_canonicalization() {
+            TypeCanonicalizer::new(self, features.features().gc(), offset)
+                .canonicalize_rec_group(&mut rec_group)?;
         }
         let (is_new, rec_group_id) = types.intern_canonical_rec_group(
-            self.features().needs_type_canonicalization(),
+            features.features().needs_type_canonicalization(),
             rec_group,
             offset,
         )?;
@@ -125,31 +126,35 @@ pub(crate) trait InternRecGroup {
             debug_assert!(types.get(id).is_some());
             self.add_type_id(id);
             if is_new {
-                self.check_subtype(rec_group_id, id, types, offset)?;
-                self.check_descriptors(rec_group_id, id, types, offset)?;
+                self.check_subtype(features, rec_group_id, id, types, offset)?;
+                self.check_descriptors(features, rec_group_id, id, types, offset)?;
             }
         }
 
         Ok(())
     }
 
-    fn check_subtype(
+    fn check_subtype<F: FeatureSet>(
         &mut self,
+        features: F,
         rec_group: RecGroupId,
         id: CoreTypeId,
         types: &mut TypeAlloc,
         offset: u64,
-    ) -> Result<()> {
+    ) -> Result<()>
+    where
+        Self: Sized,
+    {
         let ty = &types[id];
         if !ty.is_final || !ty.supertype_idxs.is_empty() {
             require_feature::gc(
-                *self.features(),
+                features.features(),
                 "gc proposal must be enabled to use subtypes",
                 offset,
             )?;
         }
 
-        self.check_composite_type(&ty.composite_type, &types, offset)?;
+        self.check_composite_type(features, &ty.composite_type, &types, offset)?;
 
         let depth = match &ty.supertype_idxs[..] {
             [] => 0,
@@ -189,17 +194,21 @@ pub(crate) trait InternRecGroup {
         Ok(())
     }
 
-    fn check_descriptors(
+    fn check_descriptors<F: FeatureSet>(
         &mut self,
+        features: F,
         rec_group: RecGroupId,
         id: CoreTypeId,
         types: &TypeList,
         offset: u64,
-    ) -> Result<()> {
+    ) -> Result<()>
+    where
+        Self: Sized,
+    {
         let ty = &types[id].composite_type;
         if ty.descriptor_idx.is_some() || ty.describes_idx.is_some() {
             require_feature::custom_descriptors(
-                *self.features(),
+                features.features(),
                 "custom descriptors proposal must be enabled to use descriptor and describes",
                 offset,
             )?;
@@ -320,13 +329,17 @@ pub(crate) trait InternRecGroup {
         Ok(())
     }
 
-    fn check_composite_type(
+    fn check_composite_type<F: FeatureSet>(
         &mut self,
+        features: F,
         ty: &CompositeType,
         types: &TypeList,
         offset: u64,
-    ) -> Result<()> {
-        let features = *self.features();
+    ) -> Result<()>
+    where
+        Self: Sized,
+    {
+        let features = features.features();
         let check = |ty: &ValType, shared: bool| {
             features.check_value_type(*ty, offset)?;
             if shared && !types.valtype_is_shared(*ty) {
@@ -454,6 +467,7 @@ enum CanonicalizationMode {
 
 pub(crate) struct TypeCanonicalizer<'a> {
     module: &'a dyn InternRecGroup,
+    allow_gc: bool,
     rec_group_start: u32,
     rec_group_len: u32,
     offset: u64,
@@ -462,7 +476,7 @@ pub(crate) struct TypeCanonicalizer<'a> {
 }
 
 impl<'a> TypeCanonicalizer<'a> {
-    pub fn new(module: &'a dyn InternRecGroup, offset: u64) -> Self {
+    pub fn new(module: &'a dyn InternRecGroup, allow_gc: bool, offset: u64) -> Self {
         // These defaults will work for when we are canonicalizing types from
         // outside of a rec group definition, forcing all `PackedIndex`es to be
         // canonicalized to `CoreTypeId`s.
@@ -471,6 +485,7 @@ impl<'a> TypeCanonicalizer<'a> {
 
         Self {
             module,
+            allow_gc,
             rec_group_start,
             rec_group_len,
             offset,
@@ -480,7 +495,7 @@ impl<'a> TypeCanonicalizer<'a> {
     }
 
     fn allow_gc(&self) -> bool {
-        self.module.features().gc()
+        self.allow_gc
     }
 
     fn canonicalize_rec_group(&mut self, rec_group: &mut RecGroup) -> Result<()> {

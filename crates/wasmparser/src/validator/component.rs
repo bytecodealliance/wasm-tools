@@ -542,7 +542,7 @@ impl ComponentState {
         check_max(current.type_count(), count, MAX_WASM_TYPES, "types", offset)?;
         match ty {
             crate::CoreType::Rec(rec) => {
-                current.canonicalize_and_intern_rec_group(types, rec, offset)?;
+                current.canonicalize_and_intern_rec_group(current.features, types, rec, offset)?;
             }
             crate::CoreType::Module(decls) => {
                 let mod_ty = Self::create_module_type(components, decls.into_vec(), types, offset)?;
@@ -4729,10 +4729,6 @@ impl ComponentState {
 }
 
 impl InternRecGroup for ComponentState {
-    fn features(&self) -> &WasmFeatures {
-        &self.features
-    }
-
     fn add_type_id(&mut self, id: CoreTypeId) {
         self.core_types.push(ComponentCoreTypeId::Sub(id));
     }

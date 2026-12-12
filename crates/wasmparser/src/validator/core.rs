@@ -543,7 +543,7 @@ impl Module {
                 offset,
             )?;
         }
-        self.canonicalize_and_intern_rec_group(types, rec_group, offset)
+        self.canonicalize_and_intern_rec_group(self.features, types, rec_group, offset)
     }
 
     pub fn add_import(
@@ -726,14 +726,14 @@ impl Module {
         self.check_limits(ty.initial, ty.maximum, offset)?;
         if ty.table64 {
             require_feature::memory64(
-                *self.features(),
+                self.features,
                 "memory64 must be enabled for 64-bit tables",
                 offset,
             )?;
         }
         if ty.shared {
             require_feature::shared_everything_threads(
-                *self.features(),
+                self.features,
                 "shared tables require the shared-everything-threads proposal",
                 offset,
             )?;
@@ -767,14 +767,14 @@ impl Module {
 
         if ty.memory64 {
             require_feature::memory64(
-                *self.features(),
+                self.features,
                 "memory64 must be enabled for 64-bit memories",
                 offset,
             )?;
         }
         if ty.shared {
             require_feature::threads(
-                *self.features(),
+                self.features,
                 "threads must be enabled for shared memories",
                 offset,
             )?;
@@ -782,7 +782,7 @@ impl Module {
 
         let page_size = if let Some(page_size_log2) = ty.page_size_log2 {
             require_feature::custom_page_sizes(
-                *self.features(),
+                self.features,
                 "the custom page sizes proposal must be enabled to customize a memory's page size",
                 offset,
             )?;
@@ -1028,10 +1028,6 @@ impl Module {
 }
 
 impl InternRecGroup for Module {
-    fn features(&self) -> &WasmFeatures {
-        &self.features
-    }
-
     fn add_type_id(&mut self, id: CoreTypeId) {
         self.types.push(id);
     }
