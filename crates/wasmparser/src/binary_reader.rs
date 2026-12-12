@@ -75,6 +75,30 @@ impl<'a> BinaryReader<'a> {
         }
     }
 
+    /// Returns the maximum length of a slice of data that can be passed when
+    /// constructing a new binary reader without panicking.
+    pub fn max_data_len(original_offset: u64) -> usize {
+        max_data_len(original_offset, u64::MAX)
+    }
+
+    pub(crate) fn external_kind_from_byte(byte: u8, offset: u64) -> Result<ExternalKind> {
+        match byte {
+            0x00 => Ok(ExternalKind::Func),
+            0x01 => Ok(ExternalKind::Table),
+            0x02 => Ok(ExternalKind::Memory),
+            0x03 => Ok(ExternalKind::Global),
+            0x04 => Ok(ExternalKind::Tag),
+            0x20 => Ok(ExternalKind::FuncExact),
+            x => Err(Self::invalid_leading_byte_error(x, "external kind", offset)),
+        }
+    }
+
+    pub(crate) fn invalid_leading_byte_error(byte: u8, desc: &str, offset: u64) -> Error {
+        format_err!(offset, "invalid leading byte (0x{byte:x}) for {desc}")
+    }
+}
+
+impl<'a> BinaryReader<'a> {
     /// Creates a new binary reader which will parse the `data` provided.
     ///
     /// The `original_offset` provided is used for byte offsets in errors that
@@ -127,12 +151,6 @@ impl<'a> BinaryReader<'a> {
             original_offset,
             features,
         }
-    }
-
-    /// Returns the maximum length of a slice of data that can be passed when
-    /// constructing a new binary reader without panicking.
-    pub fn max_data_len(original_offset: u64) -> usize {
-        max_data_len(original_offset, u64::MAX)
     }
 
     /// "Shrinks" this binary reader to retain only the buffer left-to-parse.
@@ -233,18 +251,6 @@ impl<'a> BinaryReader<'a> {
             return Err(Error::new("invalid u7", self.original_position() - 1));
         }
         Ok(b)
-    }
-
-    pub(crate) fn external_kind_from_byte(byte: u8, offset: u64) -> Result<ExternalKind> {
-        match byte {
-            0x00 => Ok(ExternalKind::Func),
-            0x01 => Ok(ExternalKind::Table),
-            0x02 => Ok(ExternalKind::Memory),
-            0x03 => Ok(ExternalKind::Global),
-            0x04 => Ok(ExternalKind::Tag),
-            0x20 => Ok(ExternalKind::FuncExact),
-            x => Err(Self::invalid_leading_byte_error(x, "external kind", offset)),
-        }
     }
 
     /// Reads a variable-length 32-bit size from the byte stream while checking
@@ -646,10 +652,6 @@ impl<'a> BinaryReader<'a> {
             desc,
             self.original_position() - 1,
         ))
-    }
-
-    pub(crate) fn invalid_leading_byte_error(byte: u8, desc: &str, offset: u64) -> Error {
-        format_err!(offset, "invalid leading byte (0x{byte:x}) for {desc}")
     }
 
     pub(crate) fn peek(&self) -> Result<u8> {
