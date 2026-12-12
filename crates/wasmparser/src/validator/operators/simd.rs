@@ -1,10 +1,11 @@
 use super::OperatorValidatorTemp;
-use crate::{MemArg, Result, ValType, WasmModuleResources};
+use crate::{FeatureSet, MemArg, Result, ValType, WasmModuleResources};
 use crate::{V128, VisitSimdOperator};
 
-impl<'resources, R> OperatorValidatorTemp<'_, 'resources, R>
+impl<'resources, R, F> OperatorValidatorTemp<'_, 'resources, R, F>
 where
     R: WasmModuleResources,
+    F: FeatureSet,
 {
     fn check_simd_lane_index(&self, index: u8, max: u8) -> Result<()> {
         if index >= max {
@@ -78,9 +79,10 @@ where
     }
 }
 
-impl<'a, T> VisitSimdOperator<'a> for OperatorValidatorTemp<'_, '_, T>
+impl<'a, T, F> VisitSimdOperator<'a> for OperatorValidatorTemp<'_, '_, T, F>
 where
     T: WasmModuleResources,
+    F: FeatureSet,
 {
     fn visit_v128_load(&mut self, memarg: MemArg) -> Self::Output {
         let idx = self.check_load_memarg(&memarg)?;

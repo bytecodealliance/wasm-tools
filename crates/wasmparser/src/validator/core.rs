@@ -212,7 +212,7 @@ impl ModuleState {
             offset: 0,
             uninserted_funcref: false,
             ops: OperatorValidator::new_const_expr(
-                &features.features(),
+                features,
                 expected_ty,
                 mem::take(&mut self.const_expr_allocs),
             ),
@@ -235,21 +235,21 @@ impl ModuleState {
 
         return Ok(());
 
-        struct VisitConstOperator<'a> {
+        struct VisitConstOperator<'a, F> {
             offset: u64,
             uninserted_funcref: bool,
-            ops: OperatorValidator,
+            ops: OperatorValidator<F>,
             resources: OperatorValidatorResources<'a>,
         }
 
-        impl VisitConstOperator<'_> {
+        impl<F: FeatureSet> VisitConstOperator<'_, F> {
             fn validator(&mut self) -> impl VisitOperator<'_, Output = Result<()>> {
                 self.ops.with_resources(&self.resources, self.offset)
             }
 
             fn validate_extended_const(&mut self, op: &str) -> Result<()> {
                 require_feature::extended_const(
-                    self.ops.features,
+                    self.ops.features.features(),
                     format_args!("constant expression required: non-constant operator: {op}"),
                     self.offset,
                 )
@@ -257,7 +257,7 @@ impl ModuleState {
 
             fn validate_gc(&mut self, op: &str) -> Result<()> {
                 require_feature::gc(
-                    self.ops.features,
+                    self.ops.features.features(),
                     format_args!("constant expression required: non-constant operator: {op}"),
                     self.offset,
                 )
@@ -265,7 +265,7 @@ impl ModuleState {
 
             fn validate_shared_everything_threads(&mut self, op: &str) -> Result<()> {
                 require_feature::shared_everything_threads(
-                    self.ops.features,
+                    self.ops.features.features(),
                     format_args!("constant expression required: non-constant operator: {op}"),
                     self.offset,
                 )
@@ -277,7 +277,7 @@ impl ModuleState {
 
                 if index >= module.num_imported_globals {
                     require_feature::gc(
-                        self.ops.features,
+                        self.ops.features.features(),
                         "constant expression required: global.get of locally defined global",
                         self.offset,
                     )?;
@@ -454,7 +454,7 @@ impl ModuleState {
             }}
         }
 
-        impl<'a> VisitOperator<'a> for VisitConstOperator<'a> {
+        impl<'a, F: FeatureSet> VisitOperator<'a> for VisitConstOperator<'a, F> {
             type Output = Result<()>;
 
             #[cfg(feature = "simd")]
@@ -468,11 +468,11 @@ impl ModuleState {
         }
 
         #[cfg(feature = "simd")]
-        impl<'a> VisitSimdOperator<'a> for VisitConstOperator<'a> {
+        impl<'a, F: FeatureSet> VisitSimdOperator<'a> for VisitConstOperator<'a, F> {
             crate::for_each_visit_simd_operator!(define_visit_operator);
         }
 
-        impl<'a> FrameStack for VisitConstOperator<'a> {
+        impl<'a, F: FeatureSet> FrameStack for VisitConstOperator<'a, F> {
             fn current_frame(&self) -> Option<FrameKind> {
                 Some(self.ops.get_frame(0)?.kind)
             }

@@ -43,8 +43,7 @@ impl<T: WasmModuleResources> FuncToValidate<T> {
             ty,
             features,
         } = self;
-        let validator =
-            OperatorValidator::new_func(ty, 0, &features, &resources, allocs.0).unwrap();
+        let validator = OperatorValidator::new_func(ty, 0, features, &resources, allocs.0).unwrap();
         FuncValidator {
             validator,
             resources,
@@ -59,7 +58,7 @@ impl<T: WasmModuleResources> FuncToValidate<T> {
 /// This is created from the [`FuncToValidate::into_validator`] method.
 #[derive(Clone)]
 pub struct FuncValidator<T> {
-    validator: OperatorValidator,
+    validator: OperatorValidator<WasmFeatures>,
     resources: T,
     index: u32,
 }
