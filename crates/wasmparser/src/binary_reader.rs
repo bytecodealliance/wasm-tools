@@ -139,6 +139,12 @@ impl<'a, F: FeatureSet> BinaryReader<'a, F> {
     /// Use [`Self::max_data_len`] if you need to check the length limit.
     #[cfg(feature = "features")]
     pub fn new_features(data: &'a [u8], original_offset: u64, features: F) -> Self {
+        Self::new_with(data, original_offset, features)
+    }
+
+    /// Same as [`BinaryReader::new_features`] but also available without the
+    /// `features` crate feature.
+    pub(crate) fn new_with(data: &'a [u8], original_offset: u64, features: F) -> Self {
         let max_len = max_data_len(original_offset, u64::MAX);
         if max_len < data.len() {
             panic_too_many_bytes(original_offset, data.len(), max_len);
