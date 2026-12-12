@@ -1,5 +1,5 @@
 use super::operators::{Frame, OperatorValidator, OperatorValidatorAllocations};
-use crate::{BinaryReader, Result, ValType, VisitOperator};
+use crate::{BinaryReader, FeatureSet, Result, ValType, VisitOperator};
 use crate::{FrameStack, FunctionBody, ModuleArity, Operator, WasmFeatures, WasmModuleResources};
 
 /// Resources necessary to perform validation of a function.
@@ -10,7 +10,7 @@ use crate::{FrameStack, FunctionBody, ModuleArity, Operator, WasmFeatures, WasmM
 /// for sending to other threads while the original
 /// [`Validator`](crate::Validator) continues processing other functions.
 #[derive(Debug)]
-pub struct FuncToValidate<T> {
+pub struct FuncToValidate<T, F = WasmFeatures> {
     /// Reusable, heap allocated resources to drive the Wasm validation.
     pub resources: T,
     /// The core Wasm function index being validated.
@@ -19,10 +19,10 @@ pub struct FuncToValidate<T> {
     /// defining the results and parameters to the function.
     pub ty: u32,
     /// The Wasm features enabled to validate the function.
-    pub features: WasmFeatures,
+    pub features: F,
 }
 
-impl<T: WasmModuleResources> FuncToValidate<T> {
+impl<T: WasmModuleResources, F: FeatureSet> FuncToValidate<T, F> {
     /// Converts this [`FuncToValidate`] into a [`FuncValidator`] using the
     /// `allocs` provided.
     ///
@@ -36,7 +36,7 @@ impl<T: WasmModuleResources> FuncToValidate<T> {
     ///
     /// If a `FuncToValidate` was created with an invalid `ty` index then this
     /// function will panic.
-    pub fn into_validator(self, allocs: FuncValidatorAllocations) -> FuncValidator<T> {
+    pub fn into_validator(self, allocs: FuncValidatorAllocations) -> FuncValidator<T, F> {
         let FuncToValidate {
             resources,
             index,
@@ -57,13 +57,13 @@ impl<T: WasmModuleResources> FuncToValidate<T> {
 /// This is a finalized validator which is ready to process a [`FunctionBody`].
 /// This is created from the [`FuncToValidate::into_validator`] method.
 #[derive(Clone)]
-pub struct FuncValidator<T> {
-    validator: OperatorValidator<WasmFeatures>,
+pub struct FuncValidator<T, F = WasmFeatures> {
+    validator: OperatorValidator<F>,
     resources: T,
     index: u32,
 }
 
-impl<T: WasmModuleResources> ModuleArity for FuncValidator<T> {
+impl<T: WasmModuleResources, F: FeatureSet> ModuleArity for FuncValidator<T, F> {
     fn sub_type_at(&self, type_idx: u32) -> Option<&crate::SubType> {
         self.resources.sub_type_at(type_idx)
     }
@@ -109,18 +109,17 @@ impl<T: WasmModuleResources> ModuleArity for FuncValidator<T> {
 #[derive(Default)]
 pub struct FuncValidatorAllocations(OperatorValidatorAllocations);
 
-impl<T: WasmModuleResources> FuncValidator<T> {
+impl<T: WasmModuleResources, F: FeatureSet> FuncValidator<T, F> {
     /// Convenience function to validate an entire function's body.
     ///
     /// You may not end up using this in final implementations because you'll
     /// often want to interleave validation with parsing.
-    pub fn validate(&mut self, body: &FunctionBody<'_>) -> Result<()> {
+    ///
+    /// The operators of `body` are read with this validator's features.
+    pub fn validate<G: FeatureSet>(&mut self, body: &FunctionBody<'_, G>) -> Result<()> {
         let mut reader = body.get_binary_reader();
         self.read_locals(&mut reader)?;
-        #[cfg(feature = "features")]
-        {
-            reader.set_features(self.validator.features);
-        }
+        let mut reader = reader.with_features(self.validator.features);
         while !reader.eof() {
             // In a `debug_check_try_op` build, verify that `rollback` successfully returns the
             // validator to its previous state after each (valid or invalid) operator.
@@ -175,7 +174,7 @@ arity mismatch in validation
     ///
     /// This function will automatically advance the `BinaryReader` forward,
     /// leaving reading operators up to the caller afterwards.
-    pub fn read_locals(&mut self, reader: &mut BinaryReader<'_>) -> Result<()> {
+    pub fn read_locals<G: FeatureSet>(&mut self, reader: &mut BinaryReader<'_, G>) -> Result<()> {
         for _ in 0..reader.read_var_u32()? {
             let offset = reader.original_position();
             let cnt = reader.read()?;
@@ -258,7 +257,7 @@ arity mismatch in validation
     }
 
     /// Returns the Wasm features enabled for this validator.
-    pub fn features(&self) -> &WasmFeatures {
+    pub fn features(&self) -> &F {
         &self.validator.features
     }
 
@@ -420,7 +419,7 @@ mod tests {
             index: 0,
             ty: 0,
             resources: EmptyResources::default(),
-            features: Default::default(),
+            features: WasmFeatures::default(),
         }
         .into_validator(Default::default());
 

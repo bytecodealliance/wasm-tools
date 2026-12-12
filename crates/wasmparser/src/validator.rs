@@ -15,9 +15,9 @@
 
 use crate::prelude::*;
 use crate::{
-    AbstractHeapType, Encoding, Error, FromReader, FunctionBody, HeapType, Parser, Payload,
-    RefType, Result, SectionLimited, ValType, WASM_MODULE_VERSION, WasmFeatures, limits::*,
-    require_feature,
+    AbstractHeapType, Encoding, Error, FeatureSet, FromReader, FunctionBody, HeapType, Parser,
+    Payload, RefType, Result, SectionLimited, ValType, WASM_MODULE_VERSION, WasmFeatures,
+    limits::*, require_feature,
 };
 use ::core::mem;
 use ::core::ops::Range;
@@ -136,9 +136,11 @@ impl Default for ValidatorId {
 /// the validation context up to that point. This enables applications to check
 /// the types of functions and learn how many globals there are, for example.
 ///
+/// `F` provides the WebAssembly features to validate against, see
+/// [`FeatureSet`].
+///
 /// [core]: https://webassembly.github.io/spec/core/valid/index.html
-#[derive(Default)]
-pub struct Validator {
+pub struct Validator<F = WasmFeatures> {
     id: ValidatorId,
 
     /// The current state of the validator.
@@ -161,7 +163,7 @@ pub struct Validator {
 
     /// Enabled WebAssembly feature flags, dictating what's valid and what
     /// isn't.
-    features: WasmFeatures,
+    features: F,
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -345,17 +347,20 @@ impl WasmFeatures {
 }
 
 /// Possible return values from [`Validator::payload`].
+///
+/// `F` is the [`Validator`]'s [`FeatureSet`] and `G` the one of the
+/// validated [`Payload`].
 #[allow(clippy::large_enum_variant)]
-pub enum ValidPayload<'a> {
+pub enum ValidPayload<'a, F = WasmFeatures, G = F> {
     /// The payload validated, no further action need be taken.
     Ok,
     /// The payload validated, but it started a nested module or component.
     ///
     /// This result indicates that the specified parser should be used instead
     /// of the currently-used parser until this returned one ends.
-    Parser(Parser),
+    Parser(Parser<G>),
     /// A function was found to be validated.
-    Func(FuncToValidate<ValidatorResources>, FunctionBody<'a>),
+    Func(FuncToValidate<ValidatorResources, F>, FunctionBody<'a, G>),
     /// The end payload was validated and the types known to the validator
     /// are provided.
     End(Types),
@@ -369,9 +374,17 @@ impl Validator {
     /// [`Parser`], and expects the first payload received to be
     /// the version header from the parser.
     pub fn new() -> Validator {
-        Validator::default()
+        Validator::new_with_features(WasmFeatures::default())
     }
+}
 
+impl Default for Validator {
+    fn default() -> Validator {
+        Validator::new()
+    }
+}
+
+impl<F: FeatureSet> Validator<F> {
     /// Creates a new [`Validator`] which has the specified set of wasm
     /// features activated for validation.
     ///
@@ -379,14 +392,21 @@ impl Validator {
     /// you to customize the active wasm features in use for validation. This
     /// can allow enabling experimental proposals or also turning off
     /// on-by-default wasm proposals.
-    pub fn new_with_features(features: WasmFeatures) -> Validator {
-        let mut ret = Validator::new();
-        ret.features = features;
-        ret
+    pub fn new_with_features(features: F) -> Validator<F> {
+        Validator {
+            id: ValidatorId::default(),
+            state: State::default(),
+            types: TypeAlloc::default(),
+            module: None,
+            #[cfg(feature = "component-model")]
+            components: Vec::new(),
+            modules_and_components: 0,
+            features,
+        }
     }
 
     /// Returns the wasm features used for this validator.
-    pub fn features(&self) -> &WasmFeatures {
+    pub fn features(&self) -> &F {
         &self.features
     }
 
@@ -507,10 +527,7 @@ impl Validator {
     pub fn validate_all(&mut self, bytes: &[u8]) -> Result<Types> {
         let mut functions_to_validate = Vec::new();
         let mut last_types = None;
-        let mut parser = Parser::new(0);
-        let _ = &mut parser;
-        #[cfg(feature = "features")]
-        parser.set_features(self.features);
+        let parser = Parser::new_with(0, self.features);
         for payload in parser.parse_all(bytes) {
             match self.payload(&payload?)? {
                 ValidPayload::Func(a, b) => {
@@ -576,7 +593,10 @@ impl Validator {
     /// one of a few possible actions that need to be taken after a payload is
     /// validated. For example function contents are not validated here, they're
     /// returned through [`ValidPayload`] for validation by the caller.
-    pub fn payload<'a>(&mut self, payload: &Payload<'a>) -> Result<ValidPayload<'a>> {
+    pub fn payload<'a, G: FeatureSet>(
+        &mut self,
+        payload: &Payload<'a, G>,
+    ) -> Result<ValidPayload<'a, F, G>> {
         use crate::Payload::*;
         match payload {
             Version {
@@ -689,7 +709,7 @@ impl Validator {
             Encoding::Module => {
                 if num == WASM_MODULE_VERSION {
                     assert!(self.module.is_none());
-                    self.module = Some(ModuleState::new(self.features));
+                    self.module = Some(ModuleState::new(self.features.features()));
                     State::Module
                 } else {
                     bail!(range.start, "unknown binary version: {num:#x}");
@@ -697,7 +717,7 @@ impl Validator {
             }
             Encoding::Component => {
                 require_feature::component_model(
-                    self.features,
+                    self.features.features(),
                     format_args!(
                         "unknown binary version and encoding combination: {num:#x} and 0x1, \
                         note: encoded as a component but the WebAssembly component model feature \
@@ -708,7 +728,7 @@ impl Validator {
                 #[cfg(feature = "component-model")]
                 if num == crate::WASM_COMPONENT_VERSION {
                     let mut component =
-                        ComponentState::new(ComponentKind::Component, self.features);
+                        ComponentState::new(ComponentKind::Component, self.features.features());
                     // Inherit the instantiation budget which will be
                     // re-inherited back again in the `end` function below.
                     if let Some(parent) = self.components.last() {
@@ -861,7 +881,7 @@ impl Validator {
     /// This method should only be called when parsing a module.
     pub fn tag_section(&mut self, section: &crate::TagSectionReader<'_>) -> Result<()> {
         require_feature::exceptions(
-            self.features,
+            self.features.features(),
             "exceptions proposal not enabled",
             section.range().start,
         )?;
@@ -992,7 +1012,7 @@ impl Validator {
 
         let state = self.module.as_mut().unwrap();
 
-        if !self.features.bulk_memory() {
+        if !self.features.features().bulk_memory() {
             bail!(
                 offset,
                 "data count section requires the bulk-memory proposal"
@@ -1038,10 +1058,10 @@ impl Validator {
     /// elsewhere.
     ///
     /// This method should only be called when parsing a module.
-    pub fn code_section_entry(
+    pub fn code_section_entry<G: FeatureSet>(
         &mut self,
-        body: &crate::FunctionBody,
-    ) -> Result<FuncToValidate<ValidatorResources>> {
+        body: &crate::FunctionBody<'_, G>,
+    ) -> Result<FuncToValidate<ValidatorResources, F>> {
         let offset = body.range().start;
         self.state.ensure_module("code", offset)?;
         check_max(
@@ -1430,20 +1450,8 @@ impl Validator {
         &mut self,
         section: &SectionLimited<'a, T>,
         name: &str,
-        validate_section: impl FnOnce(
-            &mut ModuleState,
-            &mut TypeAlloc,
-            WasmFeatures,
-            u32,
-            u64,
-        ) -> Result<()>,
-        mut validate_item: impl FnMut(
-            &mut ModuleState,
-            &mut TypeAlloc,
-            WasmFeatures,
-            T,
-            u64,
-        ) -> Result<()>,
+        validate_section: impl FnOnce(&mut ModuleState, &mut TypeAlloc, F, u32, u64) -> Result<()>,
+        mut validate_item: impl FnMut(&mut ModuleState, &mut TypeAlloc, F, T, u64) -> Result<()>,
     ) -> Result<()>
     where
         T: FromReader<'a>,
@@ -1501,7 +1509,7 @@ impl Validator {
             validate_item(
                 &mut self.components,
                 &mut self.types,
-                &self.features,
+                &self.features.features(),
                 item,
                 offset,
             )?;

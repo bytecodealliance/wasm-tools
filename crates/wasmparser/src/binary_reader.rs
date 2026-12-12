@@ -157,6 +157,17 @@ impl<'a, F: FeatureSet> BinaryReader<'a, F> {
         }
     }
 
+    /// Converts this reader into one that uses the `features` provided.
+    #[cfg(feature = "validate")]
+    pub(crate) fn with_features<G>(self, features: G) -> BinaryReader<'a, G> {
+        BinaryReader {
+            buffer: self.buffer,
+            position: self.position,
+            original_offset: self.original_offset,
+            features,
+        }
+    }
+
     /// Returns a copy of this reader whose features are the [`WasmFeatures`]
     /// provided by `F`.
     pub(crate) fn erase_features(&self) -> BinaryReader<'a> {
