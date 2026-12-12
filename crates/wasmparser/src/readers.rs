@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, Error, Result};
+use crate::{BinaryReader, Error, FeatureSet, Result, WasmFeatures};
 use ::core::fmt;
 use ::core::marker;
 use ::core::ops::Range;
@@ -31,14 +31,16 @@ pub use self::core::*;
 /// format.
 ///
 /// Note that this is also accessible as a [`BinaryReader::read`] method.
-pub trait FromReader<'a>: Sized {
+///
+/// `F` is the [`FeatureSet`] of the [`BinaryReader`] read from.
+pub trait FromReader<'a, F = WasmFeatures>: Sized {
     /// Attempts to read `Self` from the provided binary reader, returning an
     /// error if it is unable to do so.
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self>;
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self>;
 }
 
-impl<'a> FromReader<'a> for bool {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for bool {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         match reader.read_u8()? {
             0 => Ok(false),
             1 => Ok(true),
@@ -50,24 +52,24 @@ impl<'a> FromReader<'a> for bool {
     }
 }
 
-impl<'a> FromReader<'a> for u32 {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for u32 {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         reader.read_var_u32()
     }
 }
 
-impl<'a> FromReader<'a> for &'a str {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for &'a str {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         reader.read_string()
     }
 }
 
-impl<'a, T, U> FromReader<'a> for (T, U)
+impl<'a, F: FeatureSet, T, U> FromReader<'a, F> for (T, U)
 where
-    T: FromReader<'a>,
-    U: FromReader<'a>,
+    T: FromReader<'a, F>,
+    U: FromReader<'a, F>,
 {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok((reader.read()?, reader.read()?))
     }
 }

@@ -1,4 +1,4 @@
-use crate::{BinaryReader, FromReader, Result};
+use crate::{BinaryReader, FeatureSet, FromReader, Result};
 use crate::{Ieee32, Ieee64, prelude::*};
 
 /// The data portion of a custom section representing a core dump. Per the
@@ -120,8 +120,8 @@ pub struct CoreDumpInstance {
     pub globals: Vec<u32>,
 }
 
-impl<'a> FromReader<'a> for CoreDumpInstance {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for CoreDumpInstance {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let pos = reader.original_position();
         if reader.read_u8()? != 0 {
             bail!(pos, "invalid start byte for core dump instance");
@@ -214,8 +214,8 @@ pub struct CoreDumpStackFrame {
     pub stack: Vec<CoreDumpValue>,
 }
 
-impl<'a> FromReader<'a> for CoreDumpStackFrame {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for CoreDumpStackFrame {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let pos = reader.original_position();
         if reader.read_u8()? != 0 {
             bail!(pos, "invalid start byte for core dump stack frame");
@@ -259,8 +259,8 @@ pub enum CoreDumpValue {
     F64(Ieee64),
 }
 
-impl<'a> FromReader<'a> for CoreDumpValue {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for CoreDumpValue {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let pos = reader.original_position();
         match reader.read_u8()? {
             0x01 => Ok(CoreDumpValue::Missing),

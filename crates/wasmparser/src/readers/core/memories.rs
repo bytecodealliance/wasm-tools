@@ -13,13 +13,13 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, FromReader, MemoryType, Result, SectionLimited};
+use crate::{BinaryReader, FeatureSet, FromReader, MemoryType, Result, SectionLimited};
 
 /// A reader for the memory section of a WebAssembly module.
 pub type MemorySectionReader<'a> = SectionLimited<'a, MemoryType>;
 
-impl<'a> FromReader<'a> for MemoryType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for MemoryType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let pos = reader.original_position();
         let flags = reader.read_u8()?;
 

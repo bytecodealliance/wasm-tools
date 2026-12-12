@@ -1,4 +1,4 @@
-use crate::{BinaryReader, ComponentExternalKind, ExternalKind, FromReader, Result};
+use crate::{BinaryReader, ComponentExternalKind, ExternalKind, FeatureSet, FromReader, Result};
 
 /// Represents the kind of an outer alias in a WebAssembly component.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -48,8 +48,8 @@ pub enum ComponentAlias<'a> {
 /// Section reader for the component alias section
 pub type ComponentAliasSectionReader<'a> = crate::SectionLimited<'a, ComponentAlias<'a>>;
 
-impl<'a> FromReader<'a> for ComponentAlias<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentAlias<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // We don't know what type of alias it is yet, so just read the sort bytes
         let offset = reader.original_position();
         let byte1 = reader.read_u8()?;

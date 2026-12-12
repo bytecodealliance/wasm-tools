@@ -13,7 +13,10 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, FromReader, OperatorsReader, Result, SectionLimited, ValType};
+use crate::{
+    BinaryReader, FeatureSet, FromReader, OperatorsReader, Result, SectionLimited, ValType,
+    WasmFeatures,
+};
 use core::ops::Range;
 
 /// A reader for the code section of a WebAssembly module.
@@ -21,22 +24,22 @@ pub type CodeSectionReader<'a> = SectionLimited<'a, FunctionBody<'a>>;
 
 /// Represents a WebAssembly function body.
 #[derive(Debug, Clone)]
-pub struct FunctionBody<'a> {
-    reader: BinaryReader<'a>,
+pub struct FunctionBody<'a, F = WasmFeatures> {
+    reader: BinaryReader<'a, F>,
 }
 
-impl<'a> FunctionBody<'a> {
+impl<'a, F: FeatureSet> FunctionBody<'a, F> {
     /// Constructs a new `FunctionBody` for the given data and offset.
-    pub fn new(reader: BinaryReader<'a>) -> Self {
+    pub fn new(reader: BinaryReader<'a, F>) -> Self {
         Self { reader }
     }
 
     /// Gets a binary reader for this function body.
-    pub fn get_binary_reader(&self) -> BinaryReader<'a> {
+    pub fn get_binary_reader(&self) -> BinaryReader<'a, F> {
         self.reader.clone()
     }
 
-    fn skip_locals(reader: &mut BinaryReader) -> Result<()> {
+    fn skip_locals(reader: &mut BinaryReader<'_, F>) -> Result<()> {
         let count = reader.read_var_u32()?;
         for _ in 0..count {
             reader.read_var_u32()?;
@@ -46,7 +49,7 @@ impl<'a> FunctionBody<'a> {
     }
 
     /// Gets the locals reader for this function body.
-    pub fn get_locals_reader(&self) -> Result<LocalsReader<'a>> {
+    pub fn get_locals_reader(&self) -> Result<LocalsReader<'a, F>> {
         let mut reader = self.reader.clone();
         let declaration_count = reader.read_var_u32()?;
         Ok(LocalsReader {
@@ -57,7 +60,7 @@ impl<'a> FunctionBody<'a> {
     }
 
     /// Gets a binary reader for this function body, after skipping locals.
-    pub fn get_binary_reader_for_operators(&self) -> Result<BinaryReader<'a>> {
+    pub fn get_binary_reader_for_operators(&self) -> Result<BinaryReader<'a, F>> {
         let mut reader = self.reader.clone();
         Self::skip_locals(&mut reader)?;
         Ok(reader)
@@ -65,7 +68,7 @@ impl<'a> FunctionBody<'a> {
 
     /// Uses [`FunctionBody::get_binary_reader_for_operators`] and then converts
     /// that to an [`OperatorsReader`].
-    pub fn get_operators_reader(&self) -> Result<OperatorsReader<'a>> {
+    pub fn get_operators_reader(&self) -> Result<OperatorsReader<'a, F>> {
         Ok(OperatorsReader::new(
             self.get_binary_reader_for_operators()?,
         ))
@@ -84,21 +87,21 @@ impl<'a> FunctionBody<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for FunctionBody<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for FunctionBody<'a, F> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let reader = reader.read_reader()?;
         Ok(FunctionBody::new(reader))
     }
 }
 
 /// A reader for a function body's locals.
-pub struct LocalsReader<'a> {
-    reader: BinaryReader<'a>,
+pub struct LocalsReader<'a, F = WasmFeatures> {
+    reader: BinaryReader<'a, F>,
     declaration_count: u32,
     total_count: u32,
 }
 
-impl<'a> LocalsReader<'a> {
+impl<'a, F: FeatureSet> LocalsReader<'a, F> {
     /// Gets the count of locals declarations in the function body.
     pub fn get_count(&self) -> u32 {
         self.declaration_count
@@ -121,14 +124,14 @@ impl<'a> LocalsReader<'a> {
     }
 
     /// Gets the binary reader from this LocalsReader
-    pub fn get_binary_reader(self) -> BinaryReader<'a> {
+    pub fn get_binary_reader(self) -> BinaryReader<'a, F> {
         self.reader
     }
 }
 
-impl<'a> IntoIterator for LocalsReader<'a> {
+impl<'a, F: FeatureSet> IntoIterator for LocalsReader<'a, F> {
     type Item = Result<(u32, ValType)>;
-    type IntoIter = LocalsIterator<'a>;
+    type IntoIter = LocalsIterator<'a, F>;
     fn into_iter(self) -> Self::IntoIter {
         let count = self.declaration_count;
         LocalsIterator {
@@ -140,13 +143,13 @@ impl<'a> IntoIterator for LocalsReader<'a> {
 }
 
 /// An iterator over locals in a function body.
-pub struct LocalsIterator<'a> {
-    reader: LocalsReader<'a>,
+pub struct LocalsIterator<'a, F = WasmFeatures> {
+    reader: LocalsReader<'a, F>,
     left: u32,
     err: bool,
 }
 
-impl<'a> Iterator for LocalsIterator<'a> {
+impl<'a, F: FeatureSet> Iterator for LocalsIterator<'a, F> {
     type Item = Result<(u32, ValType)>;
     fn next(&mut self) -> Option<Self::Item> {
         if self.err || self.left == 0 {
@@ -163,15 +166,15 @@ impl<'a> Iterator for LocalsIterator<'a> {
     }
 }
 
-impl<'a> LocalsIterator<'a> {
+impl<'a, F: FeatureSet> LocalsIterator<'a, F> {
     /// After reading the locals, the BinaryReader is ready to read the operators.
-    pub fn into_binary_reader_for_operators(self) -> BinaryReader<'a> {
+    pub fn into_binary_reader_for_operators(self) -> BinaryReader<'a, F> {
         debug_assert!(self.err || self.left == 0);
         self.reader.get_binary_reader()
     }
 
     /// After reading the locals, the BinaryReader is ready to read the operators.
-    pub fn into_operators_reader(self) -> OperatorsReader<'a> {
+    pub fn into_operators_reader(self) -> OperatorsReader<'a, F> {
         OperatorsReader::new(self.reader.get_binary_reader())
     }
 }

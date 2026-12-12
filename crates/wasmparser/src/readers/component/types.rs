@@ -2,7 +2,7 @@ use crate::limits::*;
 use crate::prelude::*;
 use crate::{
     BinaryReader, ComponentAlias, ComponentExternName, ComponentImport, ComponentTypeRef,
-    FromReader, Import, RecGroup, Result, SectionLimited, TypeRef, ValType,
+    FeatureSet, FromReader, Import, RecGroup, Result, SectionLimited, TypeRef, ValType,
 };
 use core::fmt;
 
@@ -22,8 +22,8 @@ pub enum CoreType<'a> {
     Module(Box<[ModuleTypeDeclaration<'a>]>),
 }
 
-impl<'a> FromReader<'a> for CoreType<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for CoreType<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // For the time being, this special logic handles an ambiguous encoding
         // in the component model: the `0x50` opcode represents both a core
         // module type as well as a GC non-final `sub` type. To avoid this, the
@@ -79,8 +79,8 @@ pub enum ModuleTypeDeclaration<'a> {
     Import(Import<'a>),
 }
 
-impl<'a> FromReader<'a> for ModuleTypeDeclaration<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ModuleTypeDeclaration<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x00 => ModuleTypeDeclaration::Import(reader.read()?),
             0x01 => ModuleTypeDeclaration::Type(reader.read()?),
@@ -134,8 +134,8 @@ pub enum ComponentValType {
     Type(u32),
 }
 
-impl<'a> FromReader<'a> for ComponentValType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentValType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let offset = reader.original_position();
         let byte = reader.peek()?;
         if let Some(ty) = PrimitiveValType::from_byte(byte) {
@@ -154,8 +154,8 @@ impl<'a> FromReader<'a> for ComponentValType {
     }
 }
 
-impl<'a> FromReader<'a> for Option<ComponentValType> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Option<ComponentValType> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         match reader.read_u8()? {
             0x0 => Ok(None),
             0x1 => Ok(Some(reader.read()?)),
@@ -275,14 +275,17 @@ pub enum ComponentType<'a> {
     },
 }
 
-impl<'a> FromReader<'a> for ComponentType<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentType<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Self::read_with_depth(reader, 0)
     }
 }
 
 impl<'a> ComponentType<'a> {
-    fn read_with_depth(reader: &mut BinaryReader<'a>, depth: u32) -> Result<Self> {
+    fn read_with_depth<F: FeatureSet>(
+        reader: &mut BinaryReader<'a, F>,
+        depth: u32,
+    ) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x3f => ComponentType::Resource {
                 rep: reader.read()?,
@@ -348,14 +351,17 @@ pub enum ComponentTypeDeclaration<'a> {
     Import(ComponentImport<'a>),
 }
 
-impl<'a> FromReader<'a> for ComponentTypeDeclaration<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentTypeDeclaration<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Self::read_with_depth(reader, 0)
     }
 }
 
 impl<'a> ComponentTypeDeclaration<'a> {
-    fn read_with_depth(reader: &mut BinaryReader<'a>, depth: u32) -> Result<Self> {
+    fn read_with_depth<F: FeatureSet>(
+        reader: &mut BinaryReader<'a, F>,
+        depth: u32,
+    ) -> Result<Self> {
         // Component types are effectively instance types with the additional
         // variant of imports; check for imports here or delegate to
         // `InstanceTypeDeclaration` with the appropriate conversions.
@@ -395,14 +401,17 @@ pub enum InstanceTypeDeclaration<'a> {
     },
 }
 
-impl<'a> FromReader<'a> for InstanceTypeDeclaration<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for InstanceTypeDeclaration<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Self::read_with_depth(reader, 0)
     }
 }
 
 impl<'a> InstanceTypeDeclaration<'a> {
-    fn read_with_depth(reader: &mut BinaryReader<'a>, depth: u32) -> Result<Self> {
+    fn read_with_depth<F: FeatureSet>(
+        reader: &mut BinaryReader<'a, F>,
+        depth: u32,
+    ) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x00 => InstanceTypeDeclaration::CoreType(reader.read()?),
             0x01 => InstanceTypeDeclaration::Type(ComponentType::read_with_depth(reader, depth)?),
@@ -416,12 +425,12 @@ impl<'a> InstanceTypeDeclaration<'a> {
     }
 }
 
-fn read_nested_decls<'a, T>(
-    reader: &mut BinaryReader<'a>,
+fn read_nested_decls<'a, T, F: FeatureSet>(
+    reader: &mut BinaryReader<'a, F>,
     depth: u32,
     limit: usize,
     desc: &str,
-    read: fn(&mut BinaryReader<'a>, u32) -> Result<T>,
+    read: fn(&mut BinaryReader<'a, F>, u32) -> Result<T>,
 ) -> Result<Box<[T]>> {
     if depth >= MAX_WASM_COMPONENT_TYPE_DEPTH {
         bail!(
@@ -448,7 +457,9 @@ pub struct ComponentFuncType<'a> {
     pub result: Option<ComponentValType>,
 }
 
-pub(crate) fn read_resultlist(reader: &mut BinaryReader<'_>) -> Result<Option<ComponentValType>> {
+pub(crate) fn read_resultlist<F: FeatureSet>(
+    reader: &mut BinaryReader<'_, F>,
+) -> Result<Option<ComponentValType>> {
     match reader.read_u8()? {
         0x00 => Ok(Some(reader.read()?)),
         0x01 => match reader.read_u8()? {
@@ -468,8 +479,8 @@ pub struct VariantCase<'a> {
     pub ty: Option<ComponentValType>,
 }
 
-impl<'a> FromReader<'a> for VariantCase<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for VariantCase<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let name = reader.read()?;
         let ty = reader.read()?;
         match reader.read_u8()? {
@@ -521,7 +532,10 @@ pub enum ComponentDefinedType<'a> {
 }
 
 impl<'a> ComponentDefinedType<'a> {
-    fn read(reader: &mut BinaryReader<'a>, byte: u8) -> Result<ComponentDefinedType<'a>> {
+    fn read<F: FeatureSet>(
+        reader: &mut BinaryReader<'a, F>,
+        byte: u8,
+    ) -> Result<ComponentDefinedType<'a>> {
         Ok(match byte {
             0x72 => ComponentDefinedType::Record(
                 reader

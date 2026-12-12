@@ -474,6 +474,49 @@ impl From<WasmFeatures> for WasmFeaturesInflated {
     }
 }
 
+/// Provides the [`WasmFeatures`] used for parsing and validation.
+///
+/// Parsers and validators are generic over this trait. A provider whose
+/// features are known at compile time, either entirely or in part, allows
+/// the compiler to remove the checks for these features.
+pub trait FeatureSet: Copy {
+    /// Returns the provided set of features.
+    fn features(&self) -> WasmFeatures;
+}
+
+impl FeatureSet for WasmFeatures {
+    #[inline]
+    fn features(&self) -> WasmFeatures {
+        *self
+    }
+}
+
+/// A [`FeatureSet`] that provides [`WasmFeatures::all()`].
+#[cfg(feature = "features")]
+#[derive(Copy, Clone, Debug, Default, Hash, PartialEq, Eq)]
+pub struct AllFeatures;
+
+#[cfg(feature = "features")]
+impl FeatureSet for AllFeatures {
+    #[inline]
+    fn features(&self) -> WasmFeatures {
+        WasmFeatures::all()
+    }
+}
+
+/// A [`FeatureSet`] that provides [`WasmFeatures::default()`].
+#[cfg(feature = "features")]
+#[derive(Copy, Clone, Debug, Default, Hash, PartialEq, Eq)]
+pub struct DefaultFeatures;
+
+#[cfg(feature = "features")]
+impl FeatureSet for DefaultFeatures {
+    #[inline]
+    fn features(&self) -> WasmFeatures {
+        WasmFeatures::default()
+    }
+}
+
 impl WasmFeatures {
     /// Returns whether any types considered valid with this set of
     /// `WasmFeatures` requires any type canonicalization/interning internally.

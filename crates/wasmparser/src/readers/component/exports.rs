@@ -1,5 +1,6 @@
 use crate::{
-    BinaryReader, ComponentExternName, ComponentTypeRef, FromReader, Result, SectionLimited,
+    BinaryReader, ComponentExternName, ComponentTypeRef, FeatureSet, FromReader, Result,
+    SectionLimited,
 };
 
 /// Represents the kind of an external items of a WebAssembly component.
@@ -81,8 +82,8 @@ pub struct ComponentExport<'a> {
 /// A reader for the export section of a WebAssembly component.
 pub type ComponentExportSectionReader<'a> = SectionLimited<'a, ComponentExport<'a>>;
 
-impl<'a> FromReader<'a> for ComponentExport<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentExport<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(ComponentExport {
             name: reader.read()?,
             kind: reader.read()?,
@@ -102,8 +103,8 @@ impl<'a> FromReader<'a> for ComponentExport<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for ComponentExternalKind {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentExternalKind {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let offset = reader.original_position();
         let byte1 = reader.read_u8()?;
         let byte2 = if byte1 == 0x00 {

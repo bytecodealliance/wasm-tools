@@ -14,7 +14,7 @@
  */
 
 use crate::{
-    BinaryReader, ConstExpr, Error, ExternalKind, FromReader, OperatorsReader,
+    BinaryReader, ConstExpr, Error, ExternalKind, FeatureSet, FromReader, OperatorsReader,
     OperatorsReaderAllocations, RefType, Result, SectionLimited,
 };
 use core::ops::Range;
@@ -58,8 +58,8 @@ pub enum ElementItems<'a> {
 /// A reader for the element section of a WebAssembly module.
 pub type ElementSectionReader<'a> = SectionLimited<'a, Element<'a>>;
 
-impl<'a> FromReader<'a> for Element<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Element<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let elem_start = reader.original_position();
         // The current handling of the flags is largely specified in the `bulk-memory` proposal,
         // which at the time this commend is written has been merged to the main specification
@@ -139,10 +139,13 @@ impl<'a> FromReader<'a> for Element<'a> {
             Ok(())
         })?;
         let items = if exprs {
-            ElementItems::Expressions(ty.unwrap_or(RefType::FUNCREF), SectionLimited::new(data)?)
+            ElementItems::Expressions(
+                ty.unwrap_or(RefType::FUNCREF),
+                SectionLimited::new(data.erase_features())?,
+            )
         } else {
             assert!(ty.is_none());
-            ElementItems::Functions(SectionLimited::new(data)?)
+            ElementItems::Functions(SectionLimited::new(data.erase_features())?)
         };
 
         let elem_end = reader.original_position();
