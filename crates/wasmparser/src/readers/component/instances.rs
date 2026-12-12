@@ -1,7 +1,7 @@
 use crate::limits::{MAX_WASM_INSTANTIATION_ARGS, MAX_WASM_INSTANTIATION_EXPORTS};
 use crate::prelude::*;
 use crate::{
-    BinaryReader, ComponentExport, ComponentExternalKind, Export, FromReader, Result,
+    BinaryReader, ComponentExport, ComponentExternalKind, Export, FeatureSet, FromReader, Result,
     SectionLimited,
 };
 
@@ -52,8 +52,8 @@ pub enum Instance<'a> {
 /// ```
 pub type InstanceSectionReader<'a> = SectionLimited<'a, Instance<'a>>;
 
-impl<'a> FromReader<'a> for Instance<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Instance<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x00 => Instance::Instantiate {
                 module_index: reader.read_var_u32()?,
@@ -71,8 +71,8 @@ impl<'a> FromReader<'a> for Instance<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for InstantiationArg<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for InstantiationArg<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(InstantiationArg {
             name: reader.read()?,
             kind: reader.read()?,
@@ -81,8 +81,8 @@ impl<'a> FromReader<'a> for InstantiationArg<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for InstantiationArgKind {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for InstantiationArgKind {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x12 => InstantiationArgKind::Instance,
             x => return reader.invalid_leading_byte(x, "instantiation arg kind"),
@@ -130,8 +130,8 @@ pub enum ComponentInstance<'a> {
 /// ```
 pub type ComponentInstanceSectionReader<'a> = SectionLimited<'a, ComponentInstance<'a>>;
 
-impl<'a> FromReader<'a> for ComponentInstance<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentInstance<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x00 => ComponentInstance::Instantiate {
                 component_index: reader.read_var_u32()?,
@@ -155,8 +155,8 @@ impl<'a> FromReader<'a> for ComponentInstance<'a> {
         })
     }
 }
-impl<'a> FromReader<'a> for ComponentInstantiationArg<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentInstantiationArg<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(ComponentInstantiationArg {
             name: reader.read()?,
             kind: reader.read()?,

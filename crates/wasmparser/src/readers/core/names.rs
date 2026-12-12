@@ -14,8 +14,8 @@
  */
 
 use crate::{
-    BinaryReader, Error, FromReader, Result, SectionLimited, SectionLimitedIntoIter, Subsection,
-    Subsections,
+    BinaryReader, Error, FeatureSet, FromReader, Result, SectionLimited, SectionLimitedIntoIter,
+    Subsection, Subsections,
 };
 use core::ops::Range;
 
@@ -66,8 +66,8 @@ pub struct Naming<'a> {
     pub name: &'a str,
 }
 
-impl<'a> FromReader<'a> for Naming<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Naming<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let index = reader.read_var_u32()?;
         // This seems to match what browsers do where they don't limit the
         // length of names in the `name` section while they do limit the names
@@ -124,8 +124,8 @@ pub struct IndirectNaming<'a> {
     pub names: NameMap<'a>,
 }
 
-impl<'a> FromReader<'a> for IndirectNaming<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for IndirectNaming<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let index = reader.read_var_u32()?;
 
         // Skip the `NameMap` manually here.
@@ -142,7 +142,7 @@ impl<'a> FromReader<'a> for IndirectNaming<'a> {
 
         Ok(IndirectNaming {
             index,
-            names: NameMap::new(names)?,
+            names: NameMap::new(names.erase_features())?,
         })
     }
 }

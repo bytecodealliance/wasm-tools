@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, FromReader, Result, SectionLimited};
+use crate::{BinaryReader, FeatureSet, FromReader, Result, SectionLimited};
 
 /// A reader for the producers custom section of a WebAssembly module.
 ///
@@ -43,8 +43,8 @@ pub struct ProducersField<'a> {
     pub values: SectionLimited<'a, ProducersFieldValue<'a>>,
 }
 
-impl<'a> FromReader<'a> for ProducersField<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ProducersField<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let offset = reader.original_position();
         let name = reader.read_unlimited_string()?;
         match name {
@@ -61,7 +61,7 @@ impl<'a> FromReader<'a> for ProducersField<'a> {
         })?;
         Ok(ProducersField {
             name,
-            values: SectionLimited::new(values)?,
+            values: SectionLimited::new(values.erase_features())?,
         })
     }
 }
@@ -75,8 +75,8 @@ pub struct ProducersFieldValue<'a> {
     pub version: &'a str,
 }
 
-impl<'a> FromReader<'a> for ProducersFieldValue<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ProducersFieldValue<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let name = reader.read_unlimited_string()?;
         let version = reader.read_unlimited_string()?;
         Ok(ProducersFieldValue { name, version })

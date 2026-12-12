@@ -1,6 +1,8 @@
 use crate::limits::MAX_WASM_CANONICAL_OPTIONS;
 use crate::prelude::*;
-use crate::{BinaryReader, ComponentValType, FromReader, Result, SectionLimited, ValType};
+use crate::{
+    BinaryReader, ComponentValType, FeatureSet, FromReader, Result, SectionLimited, ValType,
+};
 
 /// Represents options for component functions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -313,8 +315,8 @@ pub enum CanonicalFunction {
 /// A reader for the canonical section of a WebAssembly component.
 pub type ComponentCanonicalSectionReader<'a> = SectionLimited<'a, CanonicalFunction>;
 
-impl<'a> FromReader<'a> for CanonicalFunction {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<CanonicalFunction> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for CanonicalFunction {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<CanonicalFunction> {
         Ok(match reader.read_u8()? {
             0x00 => match reader.read_u8()? {
                 0x00 => CanonicalFunction::Lift {
@@ -469,13 +471,13 @@ impl<'a> FromReader<'a> for CanonicalFunction {
     }
 }
 
-fn read_opts(reader: &mut BinaryReader<'_>) -> Result<Box<[CanonicalOption]>> {
+fn read_opts<F: FeatureSet>(reader: &mut BinaryReader<'_, F>) -> Result<Box<[CanonicalOption]>> {
     reader
         .read_iter(MAX_WASM_CANONICAL_OPTIONS, "canonical options")?
         .collect::<Result<_>>()
 }
 
-fn read_legacy_cancellation_byte(reader: &mut BinaryReader<'_>) -> Result<()> {
+fn read_legacy_cancellation_byte<F: FeatureSet>(reader: &mut BinaryReader<'_, F>) -> Result<()> {
     Ok(match reader.read_u8()? {
         0x00 => {}
         0x01 => {
@@ -489,8 +491,8 @@ fn read_legacy_cancellation_byte(reader: &mut BinaryReader<'_>) -> Result<()> {
     })
 }
 
-impl<'a> FromReader<'a> for CanonicalOption {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for CanonicalOption {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x00 => CanonicalOption::UTF8,
             0x01 => CanonicalOption::UTF16,

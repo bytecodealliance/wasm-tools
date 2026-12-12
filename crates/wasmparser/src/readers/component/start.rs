@@ -1,6 +1,6 @@
 use crate::limits::{MAX_WASM_FUNCTION_RETURNS, MAX_WASM_START_ARGS};
 use crate::prelude::*;
-use crate::{BinaryReader, FromReader, Result};
+use crate::{BinaryReader, FeatureSet, FromReader, Result};
 
 /// Represents the start function in a WebAssembly component.
 #[derive(Debug, Clone)]
@@ -15,8 +15,8 @@ pub struct ComponentStartFunction {
     pub results: u32,
 }
 
-impl<'a> FromReader<'a> for ComponentStartFunction {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentStartFunction {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let func_index = reader.read_var_u32()?;
         let arguments = reader
             .read_iter(MAX_WASM_START_ARGS, "start function arguments")?

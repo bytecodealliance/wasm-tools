@@ -23,25 +23,25 @@ use core::str;
 pub(crate) const WASM_MAGIC_NUMBER: &[u8; 4] = b"\0asm";
 
 /// A binary reader of the WebAssembly structures and types.
+///
+/// `F` provides the WebAssembly features used while reading, see
+/// [`FeatureSet`].
 #[derive(Clone, Debug, Hash)]
-pub struct BinaryReader<'a> {
+pub struct BinaryReader<'a, F = WasmFeatures> {
     buffer: &'a [u8],
     position: usize,
     original_offset: u64,
 
-    // When the `features` feature is disabled then the `WasmFeatures` type
-    // still exists but this field is still omitted. When `features` is
-    // disabled then the only constructor of this type is `BinaryReader::new`
+    // When the `features` feature is disabled then this field is ignored. In
+    // that case the only constructor of this type is `BinaryReader::new`
     // which documents all known features being active. All known features
     // being active isn't represented by `WasmFeatures` when the feature is
-    // disabled so the field is omitted here to prevent accidentally using the
-    // wrong listing of features.
+    // disabled.
     //
     // Feature accessors are defined by `foreach_wasm_feature!` below with a
     // method-per-feature on `BinaryReader` which when the `features` feature
     // is disabled returns `true` by default.
-    #[cfg(feature = "features")]
-    features: WasmFeatures,
+    features: F,
 }
 
 impl<'a> BinaryReader<'a> {
@@ -72,6 +72,8 @@ impl<'a> BinaryReader<'a> {
             original_offset,
             #[cfg(feature = "features")]
             features: WasmFeatures::all(),
+            #[cfg(not(feature = "features"))]
+            features: WasmFeatures::default(),
         }
     }
 
@@ -98,7 +100,7 @@ impl<'a> BinaryReader<'a> {
     }
 }
 
-impl<'a> BinaryReader<'a> {
+impl<'a, F: FeatureSet> BinaryReader<'a, F> {
     /// Creates a new binary reader which will parse the `data` provided.
     ///
     /// The `original_offset` provided is used for byte offsets in errors that
@@ -136,11 +138,7 @@ impl<'a> BinaryReader<'a> {
     /// would overflow in `u64` arithmetic, this panics.
     /// Use [`Self::max_data_len`] if you need to check the length limit.
     #[cfg(feature = "features")]
-    pub fn new_features(
-        data: &[u8],
-        original_offset: u64,
-        features: WasmFeatures,
-    ) -> BinaryReader<'_> {
+    pub fn new_features(data: &'a [u8], original_offset: u64, features: F) -> Self {
         let max_len = max_data_len(original_offset, u64::MAX);
         if max_len < data.len() {
             panic_too_many_bytes(original_offset, data.len(), max_len);
@@ -150,6 +148,17 @@ impl<'a> BinaryReader<'a> {
             position: 0,
             original_offset,
             features,
+        }
+    }
+
+    /// Returns a copy of this reader whose features are the [`WasmFeatures`]
+    /// provided by `F`.
+    pub(crate) fn erase_features(&self) -> BinaryReader<'a> {
+        BinaryReader {
+            buffer: self.buffer,
+            position: self.position,
+            original_offset: self.original_offset,
+            features: self.features.features(),
         }
     }
 
@@ -163,14 +172,13 @@ impl<'a> BinaryReader<'a> {
     ///
     /// Otherwise parsing values from either `self` or the return value should
     /// return the same thing.
-    pub(crate) fn shrink(&self) -> BinaryReader<'a> {
+    pub(crate) fn shrink(&self) -> Self {
         let buffer = &self.buffer[self.position..];
         let original_offset = self.original_position();
         BinaryReader {
             buffer,
             position: 0,
             original_offset,
-            #[cfg(feature = "features")]
             features: self.features,
         }
     }
@@ -187,14 +195,14 @@ impl<'a> BinaryReader<'a> {
     /// For more information see [`BinaryReader::new`].
     #[cfg(feature = "features")]
     pub fn features(&self) -> WasmFeatures {
-        self.features
+        self.features.features()
     }
 
     /// Sets the wasm features active while parsing to the `features` specified.
     ///
     /// For more information see [`BinaryReader::new`].
     #[cfg(feature = "features")]
-    pub fn set_features(&mut self, features: WasmFeatures) {
+    pub fn set_features(&mut self, features: F) {
         self.features = features;
     }
 
@@ -240,7 +248,7 @@ impl<'a> BinaryReader<'a> {
     #[inline]
     pub fn read<T>(&mut self) -> Result<T>
     where
-        T: FromReader<'a>,
+        T: FromReader<'a, F>,
     {
         T::from_reader(self)
     }
@@ -275,9 +283,9 @@ impl<'a> BinaryReader<'a> {
         &'me mut self,
         limit: usize,
         desc: &str,
-    ) -> Result<BinaryReaderIter<'a, 'me, T>>
+    ) -> Result<BinaryReaderIter<'a, 'me, T, F>>
     where
-        T: FromReader<'a>,
+        T: FromReader<'a, F>,
     {
         let size = self.read_size(limit, desc)?;
         Ok(BinaryReaderIter {
@@ -319,7 +327,7 @@ impl<'a> BinaryReader<'a> {
 
     /// Reads a length-prefixed list of bytes from this reader and returns a
     /// new `BinaryReader` to read that list of bytes.
-    pub fn read_reader(&mut self) -> Result<BinaryReader<'a>> {
+    pub fn read_reader(&mut self) -> Result<Self> {
         let size = self.read_var_u32()? as usize;
         self.skip(|reader| {
             reader.read_bytes(size)?;
@@ -647,7 +655,7 @@ impl<'a> BinaryReader<'a> {
 
     #[cold]
     pub(crate) fn invalid_leading_byte<T>(&self, byte: u8, desc: &str) -> Result<T> {
-        Err(Self::invalid_leading_byte_error(
+        Err(BinaryReader::invalid_leading_byte_error(
             byte,
             desc,
             self.original_position() - 1,
@@ -729,13 +737,13 @@ impl<'a> BinaryReader<'a> {
 // here.
 macro_rules! define_feature_accessor {
     ($feature:ident = $default:expr) => {
-        impl BinaryReader<'_> {
+        impl<F: FeatureSet> BinaryReader<'_, F> {
             #[inline]
             #[allow(dead_code)]
             pub(crate) fn $feature(&self) -> bool {
                 #[cfg(feature = "features")]
                 {
-                    self.features.$feature()
+                    self.features.features().$feature()
                 }
                 #[cfg(not(feature = "features"))]
                 {
@@ -749,15 +757,15 @@ macro_rules! define_feature_accessor {
 super::features::foreach_wasm_feature!(define_feature_accessor);
 
 /// Iterator returned from [`BinaryReader::read_iter`].
-pub struct BinaryReaderIter<'a, 'me, T: FromReader<'a>> {
+pub struct BinaryReaderIter<'a, 'me, T: FromReader<'a, F>, F: FeatureSet = WasmFeatures> {
     remaining: usize,
-    pub(crate) reader: &'me mut BinaryReader<'a>,
+    pub(crate) reader: &'me mut BinaryReader<'a, F>,
     _marker: marker::PhantomData<T>,
 }
 
-impl<'a, T> Iterator for BinaryReaderIter<'a, '_, T>
+impl<'a, T, F: FeatureSet> Iterator for BinaryReaderIter<'a, '_, T, F>
 where
-    T: FromReader<'a>,
+    T: FromReader<'a, F>,
 {
     type Item = Result<T>;
 
@@ -780,9 +788,9 @@ where
     }
 }
 
-impl<'a, T> Drop for BinaryReaderIter<'a, '_, T>
+impl<'a, T, F: FeatureSet> Drop for BinaryReaderIter<'a, '_, T, F>
 where
-    T: FromReader<'a>,
+    T: FromReader<'a, F>,
 {
     fn drop(&mut self) {
         while self.next().is_some() {
@@ -798,7 +806,7 @@ enum MemArgKind {
     Rmw,
 }
 
-impl<'a> BinaryReader<'a> {
+impl<'a, F: FeatureSet> BinaryReader<'a, F> {
     /// Function that must be called after the last opcode in an expression (instruction sequence)
     /// has been processed. Returns an error if there is extra data after the operators.
     pub fn finish_expression(&self, stack: &impl FrameStack) -> Result<()> {
@@ -860,7 +868,7 @@ impl<'a> BinaryReader<'a> {
             0x06 => {
                 #[cfg(feature = "features")]
                 require_feature::legacy_exceptions(
-                    self.features,
+                    self.features.features(),
                     "legacy_exceptions feature required for try instruction",
                     pos,
                 )?;
@@ -869,7 +877,7 @@ impl<'a> BinaryReader<'a> {
             0x07 => {
                 #[cfg(feature = "features")]
                 require_feature::legacy_exceptions(
-                    self.features,
+                    self.features.features(),
                     "legacy_exceptions feature required for catch instruction",
                     pos,
                 )?;
@@ -904,7 +912,7 @@ impl<'a> BinaryReader<'a> {
             0x19 => {
                 #[cfg(feature = "features")]
                 require_feature::legacy_exceptions(
-                    self.features,
+                    self.features.features(),
                     "legacy_exceptions feature required for catch_all instruction",
                     pos,
                 )?;
@@ -2097,7 +2105,7 @@ impl<'a> BinaryReader<'a> {
         })?;
         let default = self.read_var_u32()?;
         Ok(BrTable {
-            reader,
+            reader: reader.erase_features(),
             cnt: cnt as u32,
             default,
         })
