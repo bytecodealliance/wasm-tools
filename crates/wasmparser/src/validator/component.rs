@@ -3020,16 +3020,17 @@ impl ComponentState {
         types: &mut TypeAlloc,
         offset: u64,
     ) -> Result<ModuleType> {
-        let mut state = Module::new(components[0].features);
+        let features = components[0].features;
+        let mut state = Module::new(features);
 
         for decl in decls {
             match decl {
                 crate::ModuleTypeDeclaration::Type(rec) => {
-                    state.add_types(rec, types, offset, true)?;
+                    state.add_types(features, rec, types, offset, true)?;
                 }
                 crate::ModuleTypeDeclaration::Export { name, mut ty } => {
-                    let ty = state.check_type_ref(&mut ty, types, offset)?;
-                    state.add_export(name, ty, offset, true, types)?;
+                    let ty = state.check_type_ref(features, &mut ty, types, offset)?;
+                    state.add_export(features, name, ty, offset, true, types)?;
                 }
                 crate::ModuleTypeDeclaration::OuterAlias { kind, count, index } => {
                     match kind {
@@ -3059,7 +3060,7 @@ impl ComponentState {
                     }
                 }
                 crate::ModuleTypeDeclaration::Import(import) => {
-                    state.add_import(import, types, offset)?;
+                    state.add_import(features, import, types, offset)?;
                 }
             }
         }

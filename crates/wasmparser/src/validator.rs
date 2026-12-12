@@ -738,7 +738,7 @@ impl Validator {
         self.process_module_section(
             section,
             "type",
-            |state, _types, count, offset| {
+            |state, _types, _, count, offset| {
                 check_max(
                     state.module.types.len(),
                     count,
@@ -749,11 +749,11 @@ impl Validator {
                 state.module.assert_mut().types.reserve(count as usize);
                 Ok(())
             },
-            |state, types, rec_group, offset| {
+            |state, types, features, rec_group, offset| {
                 state
                     .module
                     .assert_mut()
-                    .add_types(rec_group, types, offset, true)?;
+                    .add_types(features, rec_group, types, offset, true)?;
                 Ok(())
             },
         )
@@ -766,7 +766,7 @@ impl Validator {
         self.process_module_section(
             section,
             "import",
-            |state, _, count, offset| {
+            |state, _, _, count, offset| {
                 check_max(
                     state.module.imports.len(),
                     count,
@@ -777,11 +777,11 @@ impl Validator {
                 state.module.assert_mut().imports.reserve(count as usize);
                 Ok(())
             },
-            |state, types, imports, _offset| {
+            |state, types, features, imports, _offset| {
                 let state = state.module.assert_mut();
                 for import_and_offset in imports {
                     let (offset, import) = import_and_offset?;
-                    state.add_import(import, types, offset)?;
+                    state.add_import(features, import, types, offset)?;
                 }
                 Ok(())
             },
@@ -795,7 +795,7 @@ impl Validator {
         self.process_module_section(
             section,
             "function",
-            |state, _, count, offset| {
+            |state, _, _, count, offset| {
                 check_max(
                     state.module.functions.len(),
                     count,
@@ -806,7 +806,7 @@ impl Validator {
                 state.module.assert_mut().functions.reserve(count as usize);
                 Ok(())
             },
-            |state, types, ty, offset| state.module.assert_mut().add_function(ty, types, offset),
+            |state, types, _, ty, offset| state.module.assert_mut().add_function(ty, types, offset),
         )
     }
 
@@ -817,18 +817,18 @@ impl Validator {
         self.process_module_section(
             section,
             "table",
-            |state, _, count, offset| {
+            |state, _, features, count, offset| {
                 check_max(
                     state.module.tables.len(),
                     count,
-                    state.module.max_tables(),
+                    state.module.max_tables(features),
                     "tables",
                     offset,
                 )?;
                 state.module.assert_mut().tables.reserve(count as usize);
                 Ok(())
             },
-            |state, types, table, offset| state.add_table(table, types, offset),
+            |state, types, features, table, offset| state.add_table(features, table, types, offset),
         )
     }
 
@@ -839,18 +839,20 @@ impl Validator {
         self.process_module_section(
             section,
             "memory",
-            |state, _, count, offset| {
+            |state, _, features, count, offset| {
                 check_max(
                     state.module.memories.len(),
                     count,
-                    state.module.max_memories(),
+                    state.module.max_memories(features),
                     "memories",
                     offset,
                 )?;
                 state.module.assert_mut().memories.reserve(count as usize);
                 Ok(())
             },
-            |state, _, ty, offset| state.module.assert_mut().add_memory(ty, offset),
+            |state, _, features, ty, offset| {
+                state.module.assert_mut().add_memory(features, ty, offset)
+            },
         )
     }
 
@@ -866,7 +868,7 @@ impl Validator {
         self.process_module_section(
             section,
             "tag",
-            |state, _, count, offset| {
+            |state, _, _, count, offset| {
                 check_max(
                     state.module.tags.len(),
                     count,
@@ -877,7 +879,12 @@ impl Validator {
                 state.module.assert_mut().tags.reserve(count as usize);
                 Ok(())
             },
-            |state, types, ty, offset| state.module.assert_mut().add_tag(ty, types, offset),
+            |state, types, features, ty, offset| {
+                state
+                    .module
+                    .assert_mut()
+                    .add_tag(features, ty, types, offset)
+            },
         )
     }
 
@@ -888,7 +895,7 @@ impl Validator {
         self.process_module_section(
             section,
             "global",
-            |state, _, count, offset| {
+            |state, _, _, count, offset| {
                 check_max(
                     state.module.globals.len(),
                     count,
@@ -899,7 +906,9 @@ impl Validator {
                 state.module.assert_mut().globals.reserve(count as usize);
                 Ok(())
             },
-            |state, types, global, offset| state.add_global(global, types, offset),
+            |state, types, features, global, offset| {
+                state.add_global(features, global, types, offset)
+            },
         )
     }
 
@@ -910,7 +919,7 @@ impl Validator {
         self.process_module_section(
             section,
             "export",
-            |state, _, count, offset| {
+            |state, _, _, count, offset| {
                 check_max(
                     state.module.exports.len(),
                     count,
@@ -921,10 +930,11 @@ impl Validator {
                 state.module.assert_mut().exports.reserve(count as usize);
                 Ok(())
             },
-            |state, types, e, offset| {
+            |state, types, features, e, offset| {
                 let state = state.module.assert_mut();
                 let ty = state.export_to_entity_type(&e, offset)?;
-                state.add_export(e.name, ty, offset, false /* checked above */, types)
+                // The limit of exports is checked above.
+                state.add_export(features, e.name, ty, offset, false, types)
             },
         )
     }
@@ -952,7 +962,7 @@ impl Validator {
         self.process_module_section(
             section,
             "element",
-            |state, _, count, offset| {
+            |state, _, _, count, offset| {
                 check_max(
                     state.module.element_types.len(),
                     count,
@@ -967,7 +977,9 @@ impl Validator {
                     .reserve(count as usize);
                 Ok(())
             },
-            |state, types, e, offset| state.add_element_segment(e, types, offset),
+            |state, types, features, e, offset| {
+                state.add_element_segment(features, e, types, offset)
+            },
         )
     }
 
@@ -1059,10 +1071,10 @@ impl Validator {
         self.process_module_section(
             section,
             "data",
-            |_, _, count, offset| {
+            |_, _, _, count, offset| {
                 check_max(0, count, MAX_WASM_DATA_SEGMENTS, "data segments", offset)
             },
-            |state, types, d, offset| state.add_data_segment(d, types, offset),
+            |state, types, features, d, offset| state.add_data_segment(features, d, types, offset),
         )
     }
 
@@ -1418,8 +1430,20 @@ impl Validator {
         &mut self,
         section: &SectionLimited<'a, T>,
         name: &str,
-        validate_section: impl FnOnce(&mut ModuleState, &mut TypeAlloc, u32, u64) -> Result<()>,
-        mut validate_item: impl FnMut(&mut ModuleState, &mut TypeAlloc, T, u64) -> Result<()>,
+        validate_section: impl FnOnce(
+            &mut ModuleState,
+            &mut TypeAlloc,
+            WasmFeatures,
+            u32,
+            u64,
+        ) -> Result<()>,
+        mut validate_item: impl FnMut(
+            &mut ModuleState,
+            &mut TypeAlloc,
+            WasmFeatures,
+            T,
+            u64,
+        ) -> Result<()>,
     ) -> Result<()>
     where
         T: FromReader<'a>,
@@ -1429,11 +1453,17 @@ impl Validator {
 
         let state = self.module.as_mut().unwrap();
 
-        validate_section(state, &mut self.types, section.count(), offset)?;
+        validate_section(
+            state,
+            &mut self.types,
+            self.features,
+            section.count(),
+            offset,
+        )?;
 
         for item in section.clone().into_iter_with_offsets() {
             let (offset, item) = item?;
-            validate_item(state, &mut self.types, item, offset)?;
+            validate_item(state, &mut self.types, self.features, item, offset)?;
         }
 
         Ok(())
