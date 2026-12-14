@@ -1,0 +1,16 @@
+// FAIL: component wit % --wat
+
+package local:consumer;
+
+use local:types/point;
+
+interface shapes {
+  move-to: func(p: point);
+}
+
+package local:types {
+  record point {
+    x: u32,
+    y: u32,
+  }
+}

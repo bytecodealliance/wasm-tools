@@ -124,6 +124,12 @@ pub trait ValtypeEncoder<'a> {
     /// Returns the identifier of the interface that generation is for.
     fn interface(&self) -> Option<InterfaceId>;
 
+    /// A WIT package must preserve foreign `use` declarations. Component
+    /// metadata can instead inline the types they import.
+    fn encoding_wit_package(&self) -> bool {
+        false
+    }
+
     /// Encodes a new function type which is defined within the provided
     /// document.
     fn encode_func_type(&mut self, resolve: &'a Resolve, func: &'a Function) -> Result<u32> {
@@ -309,6 +315,9 @@ pub trait ValtypeEncoder<'a> {
         let ty = &resolve.types[id];
         let owner = match ty.owner {
             TypeOwner::Interface(i) => i,
+            TypeOwner::Package(_) if self.encoding_wit_package() => {
+                anyhow::bail!(super::wit::UNSUPPORTED_PACKAGE_TYPES)
+            }
             _ => return Ok(None),
         };
         if Some(owner) == self.interface() {
