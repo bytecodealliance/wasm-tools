@@ -1188,6 +1188,7 @@ where
         self.check_memarg_inner(memarg, true)
     }
 
+    #[inline(always)]
     fn check_memarg_inner<'a>(&self, memarg: &'a MemArg, is_store: bool) -> Result<MemAddr<'a>> {
         if memarg.align > memarg.max_align {
             bail!(
@@ -1197,33 +1198,7 @@ where
         }
         let index_ty = match memarg.target {
             MemArgTarget::Memory(memory_index) => self.check_memory_index(memory_index)?,
-            MemArgTarget::Array(type_index) => {
-                require_feature::multibyte_array_access(
-                    self.features,
-                    "multibyte array access support is not enabled",
-                    self.offset,
-                )?;
-                let field = if is_store {
-                    self.mutable_array_type_at(type_index)?
-                } else {
-                    self.array_type_at(type_index)?
-                };
-                match field.element_type {
-                    StorageType::I8
-                    | StorageType::I16
-                    | StorageType::Val(ValType::I32)
-                    | StorageType::Val(ValType::I64)
-                    | StorageType::Val(ValType::F32)
-                    | StorageType::Val(ValType::F64)
-                    | StorageType::Val(ValType::V128) => {}
-                    StorageType::Val(ValType::Ref(ty)) => bail!(
-                        self.offset,
-                        "array access instructions require a numeric, vector, \
-                         or packed element type, found `{ty}`"
-                    ),
-                }
-                ValType::I32
-            }
+            MemArgTarget::Array(type_index) => self.check_array_memarg(type_index, is_store)?,
         };
         if index_ty == ValType::I32 && memarg.offset > u64::from(u32::MAX) {
             bail!(self.offset, "offset out of range: must be <= 2**32");
@@ -1231,7 +1206,38 @@ where
         Ok(MemAddr { index_ty, memarg })
     }
 
+    /// Validates the array target of a `memarg` (multibyte-array-access).
+    #[cold]
+    fn check_array_memarg(&self, type_index: u32, is_store: bool) -> Result<ValType> {
+        require_feature::multibyte_array_access(
+            self.features,
+            "multibyte array access support is not enabled",
+            self.offset,
+        )?;
+        let field = if is_store {
+            self.mutable_array_type_at(type_index)?
+        } else {
+            self.array_type_at(type_index)?
+        };
+        match field.element_type {
+            StorageType::I8
+            | StorageType::I16
+            | StorageType::Val(ValType::I32)
+            | StorageType::Val(ValType::I64)
+            | StorageType::Val(ValType::F32)
+            | StorageType::Val(ValType::F64)
+            | StorageType::Val(ValType::V128) => {}
+            StorageType::Val(ValType::Ref(ty)) => bail!(
+                self.offset,
+                "array access instructions require a numeric, vector, \
+                 or packed element type, found `{ty}`"
+            ),
+        }
+        Ok(ValType::I32)
+    }
+
     /// Pops the address operands described by `addr`.
+    #[inline]
     fn pop_address(&mut self, addr: MemAddr<'_>) -> Result<()> {
         self.pop_operand(Some(addr.index_ty))?;
         if let MemArgTarget::Array(type_index) = addr.memarg.target {
