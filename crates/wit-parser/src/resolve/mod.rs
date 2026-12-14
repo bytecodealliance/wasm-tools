@@ -1669,6 +1669,84 @@ impl Resolve {
             .filter_map(move |(_name, ty)| self.type_interface_dep(*ty))
     }
 
+    /// Returns the foreign package-scope types used directly by package `id`.
+    ///
+    /// Each distinct use yields the defining package, the type's original
+    /// name, and its local name.
+    pub fn package_type_uses(
+        &self,
+        id: PackageId,
+    ) -> impl Iterator<Item = (PackageId, &str, &str)> {
+        struct Uses<'a> {
+            resolve: &'a Resolve,
+            package: PackageId,
+            seen: HashSet<TypeId>,
+            uses: IndexSet<(PackageId, &'a str, &'a str)>,
+        }
+
+        impl<'a> Uses<'a> {
+            fn add(&mut self, id: TypeId, local: Option<&'a str>) {
+                let ty = &self.resolve.types[id];
+                let TypeOwner::Package(owner) = ty.owner else {
+                    return;
+                };
+                if owner != self.package {
+                    let name = ty.name.as_deref().unwrap();
+                    self.uses.insert((owner, name, local.unwrap_or(name)));
+                }
+            }
+
+            fn alias(&mut self, id: TypeId) {
+                if let Some(target) = package_type_alias(self.resolve, id) {
+                    self.add(target, self.resolve.types[id].name.as_deref());
+                }
+            }
+        }
+
+        impl TypeIdVisitor for Uses<'_> {
+            fn before_visit_type_id(&mut self, id: TypeId) -> bool {
+                self.add(id, None);
+                self.resolve.types[id].name.is_none() && self.seen.insert(id)
+            }
+
+            fn visit_interface(&mut self, resolve: &Resolve, id: InterfaceId) {
+                for &ty in resolve.interfaces[id].types.values() {
+                    self.alias(ty);
+                }
+            }
+
+            fn visit_world_item(&mut self, resolve: &Resolve, item: &WorldItem) {
+                match item {
+                    WorldItem::Type { id, .. } => self.alias(*id),
+                    WorldItem::Interface { id, .. } if resolve.interfaces[*id].name.is_none() => {
+                        self.visit_interface(resolve, *id);
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        let mut uses = Uses {
+            resolve: self,
+            package: id,
+            seen: HashSet::default(),
+            uses: IndexSet::default(),
+        };
+        let package = &self.packages[id];
+        // Package definitions refer to other types directly. Interfaces and
+        // worlds instead contain a named alias for each package type they use.
+        for &ty in package.types.values() {
+            uses.visit_type_def(self, &self.types[ty]);
+        }
+        for &iface in package.interfaces.values() {
+            uses.visit_interface(self, iface);
+        }
+        for &world in package.worlds.values() {
+            uses.visit_world(self, world);
+        }
+        uses.uses.into_iter()
+    }
+
     /// Returns an iterator of all packages that the package `id` depends
     /// on.
     ///
@@ -1700,6 +1778,7 @@ impl Resolve {
                 let pkg = self.interfaces[iface_id].package?;
                 if pkg == id { None } else { Some(pkg) }
             })
+            .chain(self.package_type_uses(id).map(|(pkg, _, _)| pkg))
     }
 
     /// Returns a topological ordering of packages contained in this `Resolve`.
@@ -5146,6 +5225,51 @@ mod tests {
     use crate::alloc::vec::Vec;
     use crate::{Resolve, SourceMap, WorldItem, WorldKey};
     use anyhow::Result;
+
+    #[test]
+    fn package_type_deps() -> Result<()> {
+        let mut resolve = Resolve::default();
+        let base = resolve.push_str("base.wit", "package foo:base; type coord = u32;")?;
+        let shapes = resolve.push_str(
+            "shapes.wit",
+            "package foo:shapes;
+             use foo:base/coord;
+             record point { coords: list<coord> }",
+        )?;
+        let api = resolve.push_str(
+            "api.wit",
+            "package foo:api;
+             use foo:base/coord;
+             use foo:shapes/point as pt;
+             use foo:shapes/point as origin;
+             use foo:shapes/point as dest;
+             interface draw { draw: func(p: pt); }
+             world w {
+                 import host: interface { move-to: func(p: dest); }
+                 export get: func() -> origin;
+             }",
+        )?;
+
+        assert_eq!(
+            resolve.package_direct_deps(shapes).collect::<Vec<_>>(),
+            [base]
+        );
+        let deps = resolve
+            .package_direct_deps(api)
+            .collect::<crate::IndexSet<_>>();
+        assert!(deps.into_iter().eq([shapes]));
+        let mut uses = resolve.package_type_uses(api).collect::<Vec<_>>();
+        uses.sort();
+        assert_eq!(
+            uses,
+            [
+                (shapes, "point", "dest"),
+                (shapes, "point", "origin"),
+                (shapes, "point", "pt"),
+            ]
+        );
+        Ok(())
+    }
 
     #[test]
     fn select_world() -> Result<()> {

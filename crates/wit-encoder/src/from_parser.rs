@@ -4,8 +4,8 @@ use crate::{
     TypeDefKind, Variant, World, WorldItem,
 };
 use id_arena::Id;
-use std::collections::{BTreeSet, HashSet};
-use wit_parser::{PackageId, TypeIdVisitor};
+use std::collections::BTreeSet;
+use wit_parser::PackageId;
 
 pub fn packages_from_parsed(resolve: &wit_parser::Resolve) -> Vec<Package> {
     let converter = Converter::new(resolve);
@@ -31,12 +31,17 @@ impl<'a> Converter<'a> {
 
     fn convert_package(&self, package_id: PackageId, package: &wit_parser::Package) -> Package {
         let mut output = Package::new(self.convert_package_name(&package.name));
-        for (name, local, foreign_id) in self.foreign_type_uses(package_id, package) {
+        let uses = self
+            .resolve
+            .package_type_uses(package_id)
+            .map(|(owner, name, local)| (name, local, owner))
+            .collect::<BTreeSet<_>>();
+        for (name, local, foreign_id) in uses {
             let foreign = &self.resolve.packages[foreign_id];
-            let rename = (name != local).then(|| Ident::new(local));
+            let rename = (name != local).then(|| Ident::new(local.to_string()));
             output.use_type(PackageUse::new(
                 self.convert_package_name(&foreign.name),
-                name,
+                name.to_string(),
                 rename,
             ));
         }
@@ -192,41 +197,6 @@ impl<'a> Converter<'a> {
             local.clone(),
             TypeDefKind::Type(Type::named(target.clone())),
         ))
-    }
-
-    /// Collects the package-scope types of other packages referred to from
-    /// within `package`, as `(type name, local name, owning package)`.
-    fn foreign_type_uses(
-        &self,
-        package_id: PackageId,
-        package: &wit_parser::Package,
-    ) -> BTreeSet<(String, String, PackageId)> {
-        let mut uses = ForeignTypeUses {
-            resolve: self.resolve,
-            pkg: package_id,
-            seen: HashSet::new(),
-            uses: BTreeSet::new(),
-        };
-        for (_, &id) in &package.types {
-            uses.visit_type_id(self.resolve, id);
-        }
-        for (_, &id) in &package.interfaces {
-            uses.visit_interface(self.resolve, id);
-        }
-        for (_, &id) in &package.worlds {
-            let world = &self.resolve.worlds[id];
-            for (_, item) in world.imports.iter().chain(world.exports.iter()) {
-                match item {
-                    wit_parser::WorldItem::Interface { id, .. } => {
-                        if self.resolve.interfaces[*id].package == Some(package_id) {
-                            uses.visit_interface(self.resolve, *id);
-                        }
-                    }
-                    _ => uses.visit_world_item(self.resolve, item),
-                }
-            }
-        }
-        uses.uses
     }
 
     fn convert_world_item_type(
@@ -732,60 +702,5 @@ fn convert_accessor(kind: &wit_parser::FunctionKind) -> Option<Accessor> {
     match kind.accessor()? {
         wit_parser::AccessorKind::Getter => Some(Accessor::Get),
         wit_parser::AccessorKind::Setter => Some(Accessor::Set),
-    }
-}
-
-/// Collects the package-scope types of other packages referred to from within
-/// a package, as `(type name, local name, owning package)`.
-struct ForeignTypeUses<'a> {
-    resolve: &'a wit_parser::Resolve,
-    pkg: PackageId,
-    seen: HashSet<wit_parser::TypeId>,
-    uses: BTreeSet<(String, String, PackageId)>,
-}
-
-impl TypeIdVisitor for ForeignTypeUses<'_> {
-    fn before_visit_type_id(&mut self, id: wit_parser::TypeId) -> bool {
-        if !self.seen.insert(id) {
-            return false;
-        }
-        let resolve = self.resolve;
-        let ty = &resolve.types[id];
-        let local = match ty.owner {
-            wit_parser::TypeOwner::Package(pkg) => {
-                if pkg == self.pkg {
-                    return true;
-                }
-                if let Some(name) = &ty.name {
-                    self.uses.insert((name.clone(), name.clone(), pkg));
-                }
-                return false;
-            }
-            wit_parser::TypeOwner::Interface(i) => {
-                if resolve.interfaces[i].package != Some(self.pkg) {
-                    return false;
-                }
-                ty.name.as_deref()
-            }
-            wit_parser::TypeOwner::World(w) => {
-                if resolve.worlds[w].package != Some(self.pkg) {
-                    return false;
-                }
-                ty.name.as_deref()
-            }
-            wit_parser::TypeOwner::None => None,
-        };
-        if let (Some(local), wit_parser::TypeDefKind::Type(wit_parser::Type::Id(other))) =
-            (local, &ty.kind)
-        {
-            let other = &resolve.types[*other];
-            if let (wit_parser::TypeOwner::Package(pkg), Some(name)) = (other.owner, &other.name) {
-                if pkg != self.pkg {
-                    self.uses.insert((name.clone(), local.to_string(), pkg));
-                    return false;
-                }
-            }
-        }
-        true
     }
 }
