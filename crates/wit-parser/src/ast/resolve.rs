@@ -169,11 +169,24 @@ impl<'a> Resolver<'a> {
             }
         };
 
+        // Normalize top-level uses of this package before collecting dependencies
+        // so ordering and name resolution see the same local paths.
+        let mut decl_lists = mem::take(&mut self.decl_lists);
+        for decl_list in &mut decl_lists {
+            for item in &mut decl_list.items {
+                if let ast::AstItem::Use(u) = item
+                    && let ast::UsePath::Package { id, name: target } = &u.item
+                    && id.package_name() == name
+                {
+                    u.item = ast::UsePath::Id(target.clone());
+                }
+            }
+        }
+
         // First populate information about foreign dependencies and the general
         // structure of the package. This should resolve the "base" of many
         // `use` statements and additionally generate a topological ordering of
         // all interfaces in the package to visit.
-        let decl_lists = mem::take(&mut self.decl_lists);
         self.populate_foreign_deps(&decl_lists)?;
         let (type_order, iface_order, world_order) = self.populate_ast_items(&decl_lists)?;
         self.populate_foreign_types(&decl_lists)?;
@@ -206,16 +219,10 @@ impl<'a> Resolver<'a> {
                         type_name_to_ast.insert(ty.name.name, (ty, i));
                     }
                     ast::AstItem::Use(u) => {
-                        let target = match &u.item {
-                            ast::UsePath::Id(id) => id,
-                            ast::UsePath::Package { id, name: target }
-                                if id.package_name() == name =>
-                            {
-                                target
-                            }
-                            ast::UsePath::Package { .. } => continue,
+                        let ast::UsePath::Id(target) = &u.item else {
+                            continue;
                         };
-                        let alias = u.as_.as_ref().unwrap_or(u.item.name());
+                        let alias = u.as_.as_ref().unwrap_or(target);
                         uses_by_target
                             .entry(target.name)
                             .or_default()
@@ -300,29 +307,18 @@ impl<'a> Resolver<'a> {
         // before package-scope types existed.
         let mut foreign_type_uses = HashSet::new();
         for decl_list in decl_lists {
-            self.collect_foreign_type_uses(decl_list, &mut foreign_type_uses)?;
+            Self::collect_foreign_type_uses(decl_list, &mut foreign_type_uses)?;
         }
 
         let mut foreign_deps = mem::take(&mut self.foreign_deps);
         let mut foreign_interfaces = mem::take(&mut self.foreign_interfaces);
         let mut foreign_worlds = mem::take(&mut self.foreign_worlds);
-        let self_pkg = self.package_name.as_ref().map(|(n, _)| n.clone());
         for decl_list in decl_lists {
             decl_list.for_each_path(&mut |_, attrs, path, _names, world_or_iface| {
                 let (id, name) = match path {
                     ast::UsePath::Package { id, name } => (id, name),
                     _ => return Ok(()),
                 };
-
-                // Same-package toplevel `use` of a name that may be a
-                // package-scope type is resolved locally later. Interface
-                // and world package paths still register (including self)
-                // so dependency cycles are detected.
-                if self_pkg.as_ref() == Some(&id.package_name())
-                    && matches!(world_or_iface, WorldOrInterface::Unknown)
-                {
-                    return Ok(());
-                }
 
                 let stability = self.stability(attrs)?;
                 let pkg_name = id.package_name();
@@ -395,11 +391,9 @@ impl<'a> Resolver<'a> {
     /// Records into `uses` each foreign top-level `use` in `decl_list` whose
     /// name is referred to as a type somewhere in the same file.
     fn collect_foreign_type_uses(
-        &self,
         decl_list: &ast::DeclList<'a>,
         uses: &mut HashSet<(PackageName, &'a str)>,
     ) -> ParseResult<()> {
-        let self_pkg = self.package_name.as_ref().map(|(n, _)| n);
         let mut aliases = HashMap::new();
         for item in decl_list.items.iter() {
             let ast::AstItem::Use(u) = item else {
@@ -408,12 +402,8 @@ impl<'a> Resolver<'a> {
             let ast::UsePath::Package { id, name } = &u.item else {
                 continue;
             };
-            let pkg_name = id.package_name();
-            if self_pkg == Some(&pkg_name) {
-                continue;
-            }
             let alias = u.as_.as_ref().unwrap_or(name);
-            aliases.insert(alias.name, (pkg_name, name.name));
+            aliases.insert(alias.name, (id.package_name(), name.name));
         }
         if aliases.is_empty() {
             return Ok(());
@@ -664,7 +654,6 @@ impl<'a> Resolver<'a> {
                 ast::AstItem::Use(_) | ast::AstItem::Package(_) => unreachable!(),
             };
         }
-        let self_pkg = self.package_name.as_ref().map(|(n, _)| n.clone());
         let local_item = |name: &ast::Id<'_>| match ids.get(name.name) {
             Some(item) => Ok(Some(*item)),
             None if is_type(name.name) => Ok(None),
@@ -689,11 +678,6 @@ impl<'a> Resolver<'a> {
                         let name = u.as_.as_ref().unwrap_or(u.item.name());
                         let item = match &u.item {
                             ast::UsePath::Id(name) => local_item(name)?,
-                            ast::UsePath::Package { id, name }
-                                if self_pkg.as_ref() == Some(&id.package_name()) =>
-                            {
-                                local_item(name)?
-                            }
                             ast::UsePath::Package { id, name } => {
                                 Some(self.foreign_deps[&id.package_name()][name.name].0)
                             }

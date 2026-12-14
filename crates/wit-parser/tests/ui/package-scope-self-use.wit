@@ -1,11 +1,13 @@
 package local:demo;
 
+use local:demo/point as pt;
+
+type points = list<pt>;
+
 record point {
   x: u32,
   y: u32,
 }
-
-use local:demo/point as pt;
 
 interface api {
   move-to: func(p: pt);
