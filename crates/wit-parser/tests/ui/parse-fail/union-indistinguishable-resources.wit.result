@@ -1,0 +1,5 @@
+union cases are not distinguishable: `a` and `b`
+     --> tests/ui/parse-fail/union-indistinguishable-resources.wit:7:24
+      |
+    7 |   union u { a(own<r>), b(borrow<r2>) }
+      |                        ^

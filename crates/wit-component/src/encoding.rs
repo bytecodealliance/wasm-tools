@@ -413,6 +413,7 @@ impl TypeContents {
                 TypeDefKind::Variant(v) => {
                     Self::for_optional_types(resolve, v.cases.iter().map(|c| c.ty.as_ref()))
                 }
+                TypeDefKind::Union(u) => Self::for_types(resolve, u.cases.iter().map(|c| &c.ty)),
                 TypeDefKind::Enum(_) => Self::empty(),
                 TypeDefKind::List(t) => Self::for_type(resolve, t) | Self::NEEDS_MEMORY,
                 TypeDefKind::Map(k, v) => {

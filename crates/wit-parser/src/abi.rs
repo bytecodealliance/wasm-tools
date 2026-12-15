@@ -390,6 +390,15 @@ impl Resolve {
                         )
                 }
 
+                TypeDefKind::Union(u) => {
+                    result.push(u.tag().into())
+                        && self.push_flat_variants(
+                            world,
+                            u.cases.iter().map(|c| Some(&c.ty)),
+                            result,
+                        )
+                }
+
                 TypeDefKind::Enum(e) => result.push(e.tag().into()),
 
                 TypeDefKind::Option(t) => {

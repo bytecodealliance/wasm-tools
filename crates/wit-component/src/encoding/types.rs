@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use wasm_encoder::*;
 use wit_parser::{
     Enum, Flags, Function, Handle, InterfaceId, Param, Record, Resolve, Result_, Tuple, Type,
-    TypeDefKind, TypeId, TypeOwner, Variant,
+    TypeDefKind, TypeId, TypeOwner, Union, Variant,
 };
 
 /// A view of `&[Param]` that compares and hashes by name and type only,
@@ -207,6 +207,7 @@ pub trait ValtypeEncoder<'a> {
                     TypeDefKind::Tuple(t) => self.encode_tuple(resolve, t)?,
                     TypeDefKind::Flags(r) => self.encode_flags(r)?,
                     TypeDefKind::Variant(v) => self.encode_variant(resolve, v)?,
+                    TypeDefKind::Union(u) => self.encode_union(resolve, u)?,
                     TypeDefKind::Option(t) => self.encode_option(resolve, t)?,
                     TypeDefKind::Result(r) => self.encode_result(resolve, r)?,
                     TypeDefKind::Enum(e) => self.encode_enum(e)?,
@@ -361,6 +362,18 @@ pub trait ValtypeEncoder<'a> {
 
         let (index, encoder) = self.defined_type();
         encoder.variant(cases);
+        Ok(ComponentValType::Type(index))
+    }
+
+    fn encode_union(&mut self, resolve: &'a Resolve, union: &Union) -> Result<ComponentValType> {
+        let cases = union
+            .cases
+            .iter()
+            .map(|c| Ok((c.name.as_str(), self.encode_valtype(resolve, &c.ty)?)))
+            .collect::<Result<Vec<_>>>()?;
+
+        let (index, encoder) = self.defined_type();
+        encoder.union(cases);
         Ok(ComponentValType::Type(index))
     }
 

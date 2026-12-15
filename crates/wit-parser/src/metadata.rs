@@ -776,6 +776,9 @@ impl TypeMetadata {
             TypeDefKind::Variant(variant) => {
                 extract_items(&variant.cases, |item| (&item.name, &item.docs))
             }
+            TypeDefKind::Union(union) => {
+                extract_items(&union.cases, |item| (&item.name, &item.docs))
+            }
             TypeDefKind::Enum(enum_) => {
                 extract_items(&enum_.cases, |item| (&item.name, &item.docs))
             }
@@ -802,6 +805,9 @@ impl TypeMetadata {
                 }
                 TypeDefKind::Variant(variant) => {
                     self.inject_items(&mut variant.cases, |item| (&item.name, &mut item.docs))?
+                }
+                TypeDefKind::Union(union) => {
+                    self.inject_items(&mut union.cases, |item| (&item.name, &mut item.docs))?
                 }
                 TypeDefKind::Enum(enum_) => {
                     self.inject_items(&mut enum_.cases, |item| (&item.name, &mut item.docs))?

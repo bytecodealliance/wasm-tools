@@ -1,0 +1,63 @@
+package foo:unions;
+
+interface res {
+  resource r1;
+}
+
+interface unions {
+  use res.{r1};
+
+  resource r2;
+
+  record point {
+    x: u32,
+    y: u32,
+  }
+
+  enum color {
+    red,
+    green,
+  }
+
+  flags perms {
+    read,
+    write,
+  }
+
+  union all-kinds {
+    num(u32),
+    str(string),
+    bytes(list<u8>),
+    obj(point),
+    a(r1),
+    b(r2),
+  }
+
+  union enum-or-list {
+    e(color),
+    l(tuple<u8, u8>),
+  }
+
+  union flags-or-string {
+    f(perms),
+    s(string),
+  }
+
+  union with-borrow {
+    a(borrow<r1>),
+    b(borrow<r2>),
+  }
+
+  type again = all-kinds;
+
+  take: func(x: all-kinds, y: enum-or-list, z: flags-or-string, w: with-borrow);
+
+  give: func() -> again;
+}
+
+world unions-world {
+  import res;
+  import unions;
+
+  export unions;
+}

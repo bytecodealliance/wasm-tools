@@ -171,6 +171,11 @@ pub trait TypeIdVisitor {
                     }
                 }
             }
+            TypeDefKind::Union(u) => {
+                for case in u.cases.iter() {
+                    self.visit_type(resolve, &case.ty);
+                }
+            }
             TypeDefKind::Result(r) => {
                 if let Some(ty) = &r.ok {
                     self.visit_type(resolve, ty);

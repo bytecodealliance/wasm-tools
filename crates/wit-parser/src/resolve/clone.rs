@@ -171,6 +171,11 @@ impl<'a> Cloner<'a> {
                     }
                 }
             }
+            TypeDefKind::Union(u) => {
+                for case in u.cases.iter_mut() {
+                    self.ty(&mut case.ty);
+                }
+            }
             TypeDefKind::Result(r) => {
                 if let Some(ok) = &mut r.ok {
                     self.ty(ok);

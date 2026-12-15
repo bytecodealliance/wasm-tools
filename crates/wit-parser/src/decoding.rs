@@ -1473,6 +1473,7 @@ impl WitPackageDecoder<'_> {
             | TypeDefKind::Record(_)
             | TypeDefKind::Enum(_)
             | TypeDefKind::Variant(_)
+            | TypeDefKind::Union(_)
             | TypeDefKind::Flags(_) => {
                 bail!("unexpected unnamed type of kind '{}'", kind.as_str());
             }
@@ -1566,7 +1567,7 @@ impl WitPackageDecoder<'_> {
                     .cases
                     .iter()
                     .map(|(name, case)| {
-                        Ok(Case {
+                        Ok(VariantCase {
                             name: name.to_string(),
                             ty: match &case.ty {
                                 Some(ty) => Some(self.convert_valtype(ty)?),
@@ -1578,6 +1579,22 @@ impl WitPackageDecoder<'_> {
                     })
                     .collect::<Result<_>>()?;
                 Ok(TypeDefKind::Variant(Variant { cases }))
+            }
+
+            ComponentDefinedType::Union(u) => {
+                let cases = u
+                    .cases
+                    .iter()
+                    .map(|(name, case)| {
+                        Ok(UnionCase {
+                            name: name.to_string(),
+                            ty: self.convert_valtype(&case.ty)?,
+                            docs: Default::default(),
+                            span: Default::default(),
+                        })
+                    })
+                    .collect::<Result<_>>()?;
+                Ok(TypeDefKind::Union(Union { cases }))
             }
 
             ComponentDefinedType::Flags(f) => {
@@ -1981,6 +1998,24 @@ impl Registrar<'_> {
                         (None, None) => {}
                         _ => bail!("disagreement on case type"),
                     }
+                }
+                Ok(())
+            }
+
+            ComponentDefinedType::Union(def) => {
+                let ty = match &self.resolve.types[id].kind {
+                    TypeDefKind::Union(u) => u,
+                    TypeDefKind::Type(Type::Id(_)) => return Ok(()),
+                    _ => bail!("expected a union"),
+                };
+                if def.cases.len() != ty.cases.len() {
+                    bail!("mismatched number of union cases");
+                }
+                for ((name, ty), case) in def.cases.iter().zip(&ty.cases) {
+                    if name.as_str() != case.name {
+                        bail!("mismatched case order");
+                    }
+                    self.valtype(&ty.ty, &case.ty)?;
                 }
                 Ok(())
             }

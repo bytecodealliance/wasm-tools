@@ -307,10 +307,15 @@ impl SizeAlign {
                     Alignment::Bytes(NonZeroUsize::new(4).unwrap()),
                 ),
             },
-            TypeDefKind::Variant(v) => self.variant(v.tag(), v.cases.iter().map(|c| c.ty.as_ref())),
-            TypeDefKind::Enum(e) => self.variant(e.tag(), []),
-            TypeDefKind::Option(t) => self.variant(Int::U8, [Some(t)]),
-            TypeDefKind::Result(r) => self.variant(Int::U8, [r.ok.as_ref(), r.err.as_ref()]),
+            TypeDefKind::Variant(v) => {
+                self.variant_like(v.tag(), v.cases.iter().map(|c| c.ty.as_ref()))
+            }
+            TypeDefKind::Union(u) => {
+                self.variant_like(u.tag(), u.cases.iter().map(|c| Some(&c.ty)))
+            }
+            TypeDefKind::Enum(e) => self.variant_like(e.tag(), []),
+            TypeDefKind::Option(t) => self.variant_like(Int::U8, [Some(t)]),
+            TypeDefKind::Result(r) => self.variant_like(Int::U8, [r.ok.as_ref(), r.err.as_ref()]),
             // A borrow of a resource owned by `world` is represented as the
             // resource's rep, which is pointer-sized.
             TypeDefKind::Handle(Handle::Borrow(id)) if resolve.borrow_is_rep(world, *id) => {
@@ -405,7 +410,7 @@ impl SizeAlign {
         self.record(types.into_iter())
     }
 
-    fn variant<'a>(
+    fn variant_like<'a>(
         &self,
         tag: Int,
         types: impl IntoIterator<Item = Option<&'a Type>>,

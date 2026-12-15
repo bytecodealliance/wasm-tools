@@ -679,6 +679,7 @@ pub enum TypeDefKind {
     Flags(Flags),
     Tuple(Tuple),
     Variant(Variant),
+    Union(Union),
     Enum(Enum),
     Option(Type),
     Result(Result_),
@@ -709,6 +710,7 @@ impl TypeDefKind {
             TypeDefKind::Flags(_) => "flags",
             TypeDefKind::Tuple(_) => "tuple",
             TypeDefKind::Variant(_) => "variant",
+            TypeDefKind::Union(_) => "union",
             TypeDefKind::Enum(_) => "enum",
             TypeDefKind::Option(_) => "option",
             TypeDefKind::Result(_) => "result",
@@ -849,12 +851,12 @@ pub struct Tuple {
 #[derive(Debug, Clone, PartialEq, Hash, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Variant {
-    pub cases: Vec<Case>,
+    pub cases: Vec<VariantCase>,
 }
 
 #[derive(Debug, Clone, PartialEq, Hash, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
-pub struct Case {
+pub struct VariantCase {
     pub name: String,
     #[cfg_attr(feature = "serde", serde(rename = "type"))]
     pub ty: Option<Type>,
@@ -866,6 +868,31 @@ pub struct Case {
 }
 
 impl Variant {
+    pub fn tag(&self) -> Int {
+        discriminant_type(self.cases.len())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Hash, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize))]
+pub struct Union {
+    pub cases: Vec<UnionCase>,
+}
+
+#[derive(Debug, Clone, PartialEq, Hash, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize))]
+pub struct UnionCase {
+    pub name: String,
+    #[cfg_attr(feature = "serde", serde(rename = "type"))]
+    pub ty: Type,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Docs::is_empty"))]
+    pub docs: Docs,
+    /// Source span for this variant case.
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub span: Span,
+}
+
+impl Union {
     pub fn tag(&self) -> Int {
         discriminant_type(self.cases.len())
     }
@@ -1570,10 +1597,15 @@ fn find_futures_and_streams(resolve: &Resolve, ty: Type, results: &mut Vec<TypeI
             }
         }
         TypeDefKind::Variant(v) => {
-            for Case { ty, .. } in &v.cases {
+            for VariantCase { ty, .. } in &v.cases {
                 if let Some(ty) = ty {
                     find_futures_and_streams(resolve, *ty, results);
                 }
+            }
+        }
+        TypeDefKind::Union(u) => {
+            for UnionCase { ty, .. } in &u.cases {
+                find_futures_and_streams(resolve, *ty, results);
             }
         }
         TypeDefKind::Option(ty)
