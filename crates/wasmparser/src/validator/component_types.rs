@@ -721,6 +721,15 @@ pub enum ComponentValType {
     Type(ComponentDefinedTypeId),
 }
 
+impl ComponentValType {
+    pub(crate) fn desc(&self, types: &TypeList) -> &'static str {
+        match self {
+            ComponentValType::Primitive(p) => p.desc(),
+            ComponentValType::Type(id) => types[*id].desc(),
+        }
+    }
+}
+
 impl TypeData for ComponentValType {
     type Id = ComponentValueTypeId;
     const IS_CORE_SUB_TYPE: bool = false;
@@ -1535,6 +1544,39 @@ fn lower_gc_sum_type(
     )
 }
 
+/// Represents a union type.
+#[derive(Debug, Clone)]
+pub struct UnionType {
+    /// Metadata about this union type.
+    pub(crate) info: TypeInfo,
+    /// Canonical ABI information about this union type.
+    pub(crate) abi: AbiInfo,
+    /// The map of union cases.
+    pub cases: IndexMap<KebabString, UnionCase>,
+}
+
+/// Represents a union case.
+#[derive(Debug, Clone)]
+pub struct UnionCase {
+    /// The union case type.
+    pub ty: ComponentValType,
+    /// The distinguishable kinds of the union case.
+    pub kinds: DistinguishableKinds<ResourceId>,
+}
+
+impl UnionType {
+    fn lower_gc(
+        &self,
+        types: &TypeList,
+        abi: Abi,
+        options: &CanonicalOptions,
+        offset: u64,
+        core: ArgOrField,
+    ) -> Result<()> {
+        lower_gc_sum_type(types, abi, options, offset, core, "union")
+    }
+}
+
 /// Represents a tuple type.
 #[derive(Debug, Clone)]
 pub struct TupleType {
@@ -1576,6 +1618,8 @@ pub enum ComponentDefinedType {
     Record(RecordType),
     /// The type is a variant.
     Variant(VariantType),
+    /// The type is a union.
+    Union(UnionType),
     /// The type is a list.
     List {
         /// The element type of the list.
@@ -1669,6 +1713,7 @@ impl TypeData for ComponentDefinedType {
             | Self::Borrow(_) => TypeInfo::new(),
             Self::Record(r) => r.info,
             Self::Variant(v) => v.info,
+            Self::Union(u) => u.info,
             Self::Tuple(t) => t.info,
             Self::List { info, .. }
             | Self::FixedLengthList { info, .. }
@@ -1678,6 +1723,218 @@ impl TypeData for ComponentDefinedType {
             | Self::Future { info, .. }
             | Self::Stream { info, .. } => *info,
         }
+    }
+}
+
+/// Because sometimes you don't actually need the payload.
+pub enum ComponentTypeKind<R> {
+    /// A bool.
+    Bool,
+    /// A signed 8-bit integer.
+    S8,
+    /// An unsigned 8-bit integer.
+    U8,
+    /// A signed 16-bit integer.
+    S16,
+    /// An unsigned 16-bit integer.
+    U16,
+    /// A signed 32-bit integer.
+    S32,
+    /// An unsigned 32-bit integer.
+    U32,
+    /// A signed 64-bit integer.
+    S64,
+    /// An unsigned 64-bit integer.
+    U64,
+    /// A 32-bit floating point number with only one NaN.
+    F32,
+    /// A 64-bit floating point number with only one NaN.
+    F64,
+    /// A Unicode character.
+    Char,
+    /// A string.
+    String,
+    /// An error-context.
+    ErrorContext,
+    /// A record type.
+    Record,
+    /// A variant type.
+    Variant,
+    /// A union type.
+    Union,
+    /// A list type.
+    List,
+    /// A map type.
+    Map,
+    /// A fixed-length list type.
+    FixedLengthList,
+    /// A tuple type.
+    Tuple,
+    /// A flags type.
+    Flags,
+    /// An enum type.
+    Enum,
+    /// An option type.
+    Option,
+    /// A result type.
+    Result,
+    /// An own type.
+    Own(R),
+    /// A borrow type.
+    Borrow(R),
+    /// A future type.
+    Future,
+    /// A stream type.
+    Stream,
+}
+
+impl ComponentTypeKind<ResourceId> {
+    /// Get the kind of a wasmparser component type.
+    pub fn from_valtype(ty: ComponentValType, types: &TypeList) -> Self {
+        use crate::PrimitiveValType as P;
+        use ComponentDefinedType as D;
+
+        match ty {
+            ComponentValType::Primitive(p) => match p {
+                P::Bool => Self::Bool,
+                P::S8 => Self::S8,
+                P::U8 => Self::U8,
+                P::S16 => Self::S16,
+                P::U16 => Self::U16,
+                P::S32 => Self::S32,
+                P::U32 => Self::U32,
+                P::S64 => Self::S64,
+                P::U64 => Self::U64,
+                P::F32 => Self::F32,
+                P::F64 => Self::F64,
+                P::String => Self::String,
+                P::Char => Self::Char,
+                P::ErrorContext => Self::ErrorContext,
+            },
+            ComponentValType::Type(id) => match &types[id] {
+                D::Primitive(p) => Self::from_valtype(ComponentValType::Primitive(*p), types),
+                D::Record(_) => Self::Record,
+                D::Variant(_) => Self::Variant,
+                D::Union(_) => Self::Union,
+                D::List { .. } => Self::List,
+                D::Map { .. } => Self::Map,
+                D::FixedLengthList { .. } => Self::FixedLengthList,
+                D::Tuple(_) => Self::Tuple,
+                D::Flags(_) => Self::Flags,
+                D::Enum(_) => Self::Enum,
+                D::Option { .. } => Self::Option,
+                D::Result { .. } => Self::Result,
+                D::Own(id) => Self::Own(id.resource()),
+                D::Borrow(id) => Self::Borrow(id.resource()),
+                D::Stream { .. } => Self::Stream,
+                D::Future { .. } => Self::Future,
+            },
+        }
+    }
+}
+
+/// Represents the distinguishable kinds for a type in contexts where
+/// distinguishability is important, e.g. unions. A given type can have
+/// multiple distinguishable kinds - for example, enums are both STRING and
+/// NUMERIC. The default value (no kinds) is considered "invalid" as any type
+/// used in a distinguishable context must have at least one distinguishable
+/// kind.
+#[derive(Clone, Debug)]
+pub struct DistinguishableKinds<R> {
+    kinds: u8,
+    resource: Option<R>,
+}
+
+impl<R> Default for DistinguishableKinds<R> {
+    fn default() -> Self {
+        DistinguishableKinds {
+            kinds: 0,
+            resource: None,
+        }
+    }
+}
+
+impl<R: PartialEq> DistinguishableKinds<R> {
+    /// Used for numeric(ish) types like s32, f64, enum, and bool.
+    pub const NUMERIC: u8 = 1 << 0;
+    /// Used for string(ish) types like string and char.
+    pub const STRING: u8 = 1 << 1;
+    /// Used for object-like types like record and map.
+    pub const OBJECT: u8 = 1 << 2;
+    /// Used for lists (incl. fixed-length) and tuples.
+    pub const LIST: u8 = 1 << 3;
+
+    fn nonresource(kinds: u8) -> Self {
+        DistinguishableKinds {
+            kinds,
+            resource: None,
+        }
+    }
+
+    fn resource(id: R) -> Self {
+        DistinguishableKinds {
+            kinds: 0,
+            resource: Some(id),
+        }
+    }
+
+    /// Constructs the kinds for a given val type.
+    pub fn from_type_kind(ty: ComponentTypeKind<R>) -> Self {
+        match ty {
+            ComponentTypeKind::Bool
+            | ComponentTypeKind::S8
+            | ComponentTypeKind::U8
+            | ComponentTypeKind::S16
+            | ComponentTypeKind::U16
+            | ComponentTypeKind::S32
+            | ComponentTypeKind::U32
+            | ComponentTypeKind::S64
+            | ComponentTypeKind::U64
+            | ComponentTypeKind::F32
+            | ComponentTypeKind::F64 => Self::nonresource(Self::NUMERIC),
+
+            ComponentTypeKind::String => Self::nonresource(Self::STRING),
+            ComponentTypeKind::Char => Self::nonresource(Self::NUMERIC | Self::STRING),
+
+            ComponentTypeKind::Record | ComponentTypeKind::Variant | ComponentTypeKind::Map => {
+                Self::nonresource(Self::OBJECT)
+            }
+
+            ComponentTypeKind::List
+            | ComponentTypeKind::FixedLengthList
+            | ComponentTypeKind::Tuple => Self::nonresource(Self::LIST),
+
+            ComponentTypeKind::Enum => Self::nonresource(Self::NUMERIC | Self::STRING),
+            ComponentTypeKind::Flags => Self::nonresource(Self::NUMERIC | Self::OBJECT),
+
+            ComponentTypeKind::Own(id) => Self::resource(id),
+            ComponentTypeKind::Borrow(id) => Self::resource(id),
+
+            ComponentTypeKind::Union
+            | ComponentTypeKind::Option
+            | ComponentTypeKind::Result
+            | ComponentTypeKind::Future
+            | ComponentTypeKind::Stream
+            | ComponentTypeKind::ErrorContext => Self::default(),
+        }
+    }
+
+    /// Whether there are any kinds.
+    pub fn valid(&self) -> bool {
+        return self.kinds != 0 || self.resource.is_some();
+    }
+
+    /// Whether there is any overlap between two sets of kinds.
+    pub fn overlaps(&self, other: &Self) -> bool {
+        self.kinds & other.kinds != 0
+            || (self.resource.is_some() && self.resource == other.resource)
+    }
+}
+
+impl DistinguishableKinds<ResourceId> {
+    /// Get the distinguishable kinds for a wasmparser component type.
+    pub fn from_valtype(ty: ComponentValType, types: &TypeList) -> Self {
+        Self::from_type_kind(ComponentTypeKind::from_valtype(ty, types))
     }
 }
 
@@ -1816,7 +2073,7 @@ impl AbiInfo {
             .with_handle(contains_handle))
     }
 
-    pub(crate) fn variant(
+    pub(crate) fn variant_or_union(
         payloads: impl ExactSizeIterator<Item = Option<AbiInfo>>,
         offset: u64,
     ) -> Result<AbiInfo> {
@@ -1961,6 +2218,7 @@ impl ComponentDefinedType {
             Self::Borrow(_) => AbiInfo::BORROW,
             Self::Record(r) => r.abi,
             Self::Variant(v) => v.abi,
+            Self::Union(u) => u.abi,
             Self::Tuple(t) => t.abi,
             Self::List { abi, .. }
             | Self::FixedLengthList { abi, .. }
@@ -1986,6 +2244,12 @@ impl ComponentDefinedType {
                 .all(|(_, ty)| ty.push_wasm_types(cx, types, lowered_types)),
             Self::Variant(v) => Self::push_variant_wasm_types(
                 v.cases.iter().filter_map(|(_, case)| case.ty.as_ref()),
+                cx,
+                types,
+                lowered_types,
+            ),
+            Self::Union(u) => Self::push_variant_wasm_types(
+                u.cases.iter().map(|(_, case)| &case.ty),
                 cx,
                 types,
                 lowered_types,
@@ -2065,11 +2329,12 @@ impl ComponentDefinedType {
         }
     }
 
-    fn desc(&self) -> &'static str {
+    pub(crate) fn desc(&self) -> &'static str {
         match self {
             ComponentDefinedType::Record(_) => "record",
             ComponentDefinedType::Primitive(_) => "primitive",
             ComponentDefinedType::Variant(_) => "variant",
+            ComponentDefinedType::Union(_) => "union",
             ComponentDefinedType::Tuple(_) => "tuple",
             ComponentDefinedType::Enum(_) => "enum",
             ComponentDefinedType::Flags(_) => "flags",
@@ -2099,6 +2364,8 @@ impl ComponentDefinedType {
             ComponentDefinedType::Record(ty) => ty.lower_gc(types, abi, options, offset, core),
 
             ComponentDefinedType::Variant(ty) => ty.lower_gc(types, abi, options, offset, core),
+
+            ComponentDefinedType::Union(ty) => ty.lower_gc(types, abi, options, offset, core),
 
             ComponentDefinedType::List { element: ty, .. }
             | ComponentDefinedType::FixedLengthList { element: ty, .. } => {
@@ -2953,6 +3220,11 @@ impl TypeAlloc {
                     }
                 }
             }
+            ComponentDefinedType::Union(u) => {
+                for ty in u.cases.values() {
+                    self.free_variables_valtype(&ty.ty, set);
+                }
+            }
             ComponentDefinedType::List { element: ty, .. }
             | ComponentDefinedType::FixedLengthList { element: ty, .. }
             | ComponentDefinedType::Option { ty, .. } => {
@@ -3157,7 +3429,8 @@ impl TypeAlloc {
             ComponentDefinedType::Flags(_)
             | ComponentDefinedType::Enum(_)
             | ComponentDefinedType::Record(_)
-            | ComponentDefinedType::Variant(_) => set.contains(&ComponentAnyTypeId::from(id)),
+            | ComponentDefinedType::Variant(_)
+            | ComponentDefinedType::Union(_) => set.contains(&ComponentAnyTypeId::from(id)),
 
             // All types below here are allowed to be anonymous, but their
             // own components must be appropriately named.
@@ -3339,6 +3612,11 @@ where
                     if let Some(ty) = &mut ty.ty {
                         any_changed |= self.remap_valtype(ty, map);
                     }
+                }
+            }
+            ComponentDefinedType::Union(u) => {
+                for ty in u.cases.values_mut() {
+                    any_changed |= self.remap_valtype(&mut ty.ty, map);
                 }
             }
             ComponentDefinedType::List { element: ty, .. }
@@ -4354,6 +4632,25 @@ impl<'a> SubtypeCx<'a> {
                 Ok(())
             }
             (Variant(_), b) => bail!(offset, "expected {}, found variant", b.desc()),
+            (Union(a), Union(b)) => {
+                if a.cases.len() != b.cases.len() {
+                    bail!(
+                        offset,
+                        "expected {} cases, found {}",
+                        b.cases.len(),
+                        a.cases.len()
+                    );
+                }
+                for ((aname, a), (bname, b)) in a.cases.iter().zip(b.cases.iter()) {
+                    if aname.as_str() != bname.as_str() {
+                        bail!(offset, "expected case named `{bname}`, found `{aname}`");
+                    }
+                    self.component_val_type(&a.ty, &b.ty, offset)
+                        .with_context(|| format!("type mismatch in union case `{aname}`"))?;
+                }
+                Ok(())
+            }
+            (Union(_), b) => bail!(offset, "expected {}, found union", b.desc()),
             (List { element: a, .. }, List { element: b, .. })
             | (Option { ty: a, .. }, Option { ty: b, .. }) => self.component_val_type(a, b, offset),
             (List { .. }, b) => bail!(offset, "expected {}, found list", b.desc()),

@@ -627,6 +627,21 @@ impl ComponentDefinedTypeEncoder<'_> {
         }
     }
 
+    /// Define a union type.
+    pub fn union<'a, C>(self, cases: C)
+    where
+        C: IntoIterator<Item = (&'a str, ComponentValType)>,
+        C::IntoIter: ExactSizeIterator,
+    {
+        let cases = cases.into_iter();
+        self.0.push(0x62);
+        cases.len().encode(self.0);
+        for (name, ty) in cases {
+            name.encode(self.0);
+            ty.encode(self.0);
+        }
+    }
+
     /// Define a list type.
     pub fn list(self, ty: impl Into<ComponentValType>) {
         self.0.push(0x70);

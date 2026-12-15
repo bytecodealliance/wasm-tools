@@ -7,13 +7,13 @@ use super::{
         ComponentCoreModuleTypeId, ComponentCoreTypeId, ComponentDefinedType,
         ComponentDefinedTypeId, ComponentEntityType, ComponentFuncType, ComponentFuncTypeId,
         ComponentInstanceType, ComponentInstanceTypeId, ComponentItem, ComponentType,
-        ComponentTypeId, ComponentValType, Context, CoreInstanceTypeKind, InstanceType, ModuleType,
-        RecordType, Remap, Remapping, ResourceId, SubtypeCx, TupleType, VariantCase, VariantType,
+        ComponentTypeId, ComponentValType, Context, CoreInstanceTypeKind, DistinguishableKinds,
+        InstanceType, ModuleType, RecordType, Remap, Remapping, ResourceId, SubtypeCx, TupleType,
+        UnionCase, VariantCase, VariantType,
     },
     core::{InternRecGroup, Module},
     types::{CoreTypeId, EntityType, TypeAlloc, TypeInfo, TypeList},
 };
-use crate::prelude::*;
 use crate::validator::names::{ComponentName, ComponentNameKind, KebabStr, KebabString};
 use crate::{
     CanonicalFunction, CanonicalOption, ComponentExternName, ComponentExternalKind,
@@ -22,6 +22,7 @@ use crate::{
     TypeBounds, ValType, WasmFeatures, require_feature,
 };
 use crate::{collections::index_map::Entry, names::ResourceFuncKind};
+use crate::{component_types::UnionType, prelude::*};
 use crate::{limits::*, names::AccessorKind};
 use core::mem;
 
@@ -1025,6 +1026,11 @@ impl ComponentState {
                 .values()
                 .filter_map(|t| t.ty.as_ref())
                 .all(|t| types.type_named_valtype(t, set)),
+            ComponentDefinedType::Union(u) => u
+                .cases
+                .values()
+                .map(|c| c.ty)
+                .all(|t| types.type_named_valtype(&t, set)),
             ComponentDefinedType::Result { ok, err, .. } => {
                 ok.as_ref()
                     .map(|t| types.type_named_valtype(t, set))
@@ -4052,6 +4058,9 @@ impl ComponentState {
             crate::ComponentDefinedType::Variant(cases) => {
                 self.create_variant_type(cases.as_ref(), types, offset)
             }
+            crate::ComponentDefinedType::Union(cases) => {
+                self.create_union_type(cases.as_ref(), types, offset)
+            }
             crate::ComponentDefinedType::List(ty) => {
                 let element = self.create_component_val_type(ty, offset)?;
                 let mut info = TypeInfo::new();
@@ -4157,7 +4166,7 @@ impl ComponentState {
                 let mut info = TypeInfo::new();
                 info.combine(ty.info(types), offset)?;
                 let abis = [None, Some(ty.abi(types))];
-                let abi = AbiInfo::variant(abis.into_iter(), offset)?;
+                let abi = AbiInfo::variant_or_union(abis.into_iter(), offset)?;
                 Ok(ComponentDefinedType::Option { ty, info, abi })
             }
             crate::ComponentDefinedType::Result { ok, err } => {
@@ -4175,7 +4184,7 @@ impl ComponentState {
                     info.combine(ty.info(types), offset)?;
                 }
                 let abis = [ok.map(|ty| ty.abi(types)), err.map(|ty| ty.abi(types))];
-                let abi = AbiInfo::variant(abis.into_iter(), offset)?;
+                let abi = AbiInfo::variant_or_union(abis.into_iter(), offset)?;
                 Ok(ComponentDefinedType::Result { ok, err, info, abi })
             }
             crate::ComponentDefinedType::Own(idx) => Ok(ComponentDefinedType::Own(
@@ -4324,11 +4333,88 @@ impl ComponentState {
             }
         }
 
-        let abi = AbiInfo::variant(
+        let abi = AbiInfo::variant_or_union(
             case_map.values().map(|c| c.ty.map(|ty| ty.abi(types))),
             offset,
         )?;
         Ok(ComponentDefinedType::Variant(VariantType {
+            info,
+            abi,
+            cases: case_map,
+        }))
+    }
+
+    fn create_union_type(
+        &self,
+        cases: &[crate::UnionCase],
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<ComponentDefinedType> {
+        let mut info = TypeInfo::new();
+        let mut case_map: IndexMap<KebabString, UnionCase> = IndexMap::default();
+        case_map.reserve(cases.len());
+
+        require_feature::cm_unions(
+            self.features,
+            "union types require the component model union feature",
+            offset,
+        )?;
+
+        if cases.is_empty() {
+            bail!(offset, "union type must have at least one case");
+        }
+
+        if cases.len() > u32::MAX as usize {
+            return Err(Error::new(
+                "union type cannot be represented with a 32-bit discriminant value",
+                offset,
+            ));
+        }
+
+        for case in cases {
+            let name = to_kebab_string(case.name, "union case", offset)?;
+
+            let ty = self.create_component_val_type(case.ty, offset)?;
+            let kinds = DistinguishableKinds::from_valtype(ty, types);
+            if !kinds.valid() {
+                return Err(format_err!(
+                    offset,
+                    "union case `{}` cannot have a `{}` type",
+                    case.name,
+                    ty.desc(types),
+                ));
+            }
+            // This is quadratic but expected to have a small N. If someone in
+            // the future actually does throw a gazillion resource types at
+            // this, we can change this.
+            for (prev_name, prev) in &case_map {
+                if kinds.overlaps(&prev.kinds) {
+                    bail!(
+                        offset,
+                        "union cases are not distinguishable: `{}` and `{}`",
+                        prev_name,
+                        case.name,
+                    );
+                }
+            }
+
+            match case_map.entry(name) {
+                Entry::Occupied(e) => bail!(
+                    offset,
+                    "union case name `{name}` conflicts with previous case name `{prev}`",
+                    name = case.name,
+                    prev = e.key()
+                ),
+                Entry::Vacant(e) => {
+                    info.combine(ty.info(types), offset)?;
+                    e.insert(UnionCase { ty, kinds });
+                }
+            }
+        }
+
+        let abi =
+            AbiInfo::variant_or_union(case_map.values().map(|c| Some(c.ty.abi(types))), offset)?;
+        Ok(ComponentDefinedType::Union(UnionType {
             info,
             abi,
             cases: case_map,

@@ -229,12 +229,10 @@ impl PrimitiveValType {
         // component functions.
         a == b
     }
-}
 
-impl fmt::Display for PrimitiveValType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    pub(crate) fn desc(&self) -> &'static str {
         use PrimitiveValType::*;
-        let s = match self {
+        match self {
             Bool => "bool",
             S8 => "s8",
             U8 => "u8",
@@ -249,8 +247,13 @@ impl fmt::Display for PrimitiveValType {
             Char => "char",
             String => "string",
             ErrorContext => "error-context",
-        };
-        s.fmt(f)
+        }
+    }
+}
+
+impl fmt::Display for PrimitiveValType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.desc().fmt(f)
     }
 }
 
@@ -480,6 +483,23 @@ impl<'a> FromReader<'a> for VariantCase<'a> {
     }
 }
 
+/// Represents a case in a union type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnionCase<'a> {
+    /// The name of the union case.
+    pub name: &'a str,
+    /// The value type of the union case.
+    pub ty: ComponentValType,
+}
+
+impl<'a> FromReader<'a> for UnionCase<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+        let name = reader.read()?;
+        let ty = reader.read()?;
+        Ok(UnionCase { name, ty })
+    }
+}
+
 /// Represents a defined type in a WebAssembly component.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ComponentDefinedType<'a> {
@@ -489,6 +509,8 @@ pub enum ComponentDefinedType<'a> {
     Record(Box<[(&'a str, ComponentValType)]>),
     /// The type is a variant with the given cases.
     Variant(Box<[VariantCase<'a>]>),
+    /// The type is a union with the given cases.
+    Union(Box<[UnionCase<'a>]>),
     /// The type is a list of the given value type.
     List(ComponentValType),
     /// The type is a map of the given key and value types.
@@ -531,6 +553,11 @@ impl<'a> ComponentDefinedType<'a> {
             0x71 => ComponentDefinedType::Variant(
                 reader
                     .read_iter(MAX_WASM_VARIANT_CASES, "variant cases")?
+                    .collect::<Result<_>>()?,
+            ),
+            0x62 => ComponentDefinedType::Union(
+                reader
+                    .read_iter(MAX_WASM_VARIANT_CASES, "union cases")?
                     .collect::<Result<_>>()?,
             ),
             0x70 => ComponentDefinedType::List(reader.read()?),
