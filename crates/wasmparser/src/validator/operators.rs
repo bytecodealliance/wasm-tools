@@ -1188,7 +1188,7 @@ where
         self.check_memarg_inner(memarg, true)
     }
 
-    #[inline(always)]
+    #[inline]
     fn check_memarg_inner<'a>(&self, memarg: &'a MemArg, is_store: bool) -> Result<MemAddr<'a>> {
         if memarg.align > memarg.max_align {
             bail!(
