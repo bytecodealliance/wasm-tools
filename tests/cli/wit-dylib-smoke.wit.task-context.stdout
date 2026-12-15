@@ -1,6 +1,6 @@
 (module
   (@dylink.0
-    (mem-info (memory 200 2) (table 1 0))
+    (mem-info (memory 208 2) (table 1 0))
   )
   (type (;0;) (func (param i32)))
   (type (;1;) (func (param i32 i32 i32 i32) (result i32)))
@@ -48,48 +48,50 @@
   (import "env" "wit_dylib_pop_record" (func $wit_dylib_pop_record (;27;) (type 4) (param i32 i32)))
   (import "env" "wit_dylib_pop_tuple" (func $wit_dylib_pop_tuple (;28;) (type 4) (param i32 i32)))
   (import "env" "wit_dylib_pop_variant" (func $wit_dylib_pop_variant (;29;) (type 5) (param i32 i32) (result i32)))
-  (import "env" "wit_dylib_pop_option" (func $wit_dylib_pop_option (;30;) (type 5) (param i32 i32) (result i32)))
-  (import "env" "wit_dylib_pop_result" (func $wit_dylib_pop_result (;31;) (type 5) (param i32 i32) (result i32)))
-  (import "env" "wit_dylib_pop_string" (func $wit_dylib_pop_string (;32;) (type 5) (param i32 i32) (result i32)))
-  (import "env" "wit_dylib_pop_list" (func $wit_dylib_pop_list (;33;) (type 9) (param i32 i32 i32) (result i32)))
-  (import "env" "wit_dylib_pop_list_iter_next" (func $wit_dylib_pop_list_iter_next (;34;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_pop_list_iter" (func $wit_dylib_pop_list_iter (;35;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_pop_map" (func $wit_dylib_pop_map (;36;) (type 5) (param i32 i32) (result i32)))
-  (import "env" "wit_dylib_pop_map_iter_next" (func $wit_dylib_pop_map_iter_next (;37;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_pop_map_iter" (func $wit_dylib_pop_map_iter (;38;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_bool" (func $wit_dylib_push_bool (;39;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_char" (func $wit_dylib_push_char (;40;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_u8" (func $wit_dylib_push_u8 (;41;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_s8" (func $wit_dylib_push_s8 (;42;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_u16" (func $wit_dylib_push_u16 (;43;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_s16" (func $wit_dylib_push_s16 (;44;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_u32" (func $wit_dylib_push_u32 (;45;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_s32" (func $wit_dylib_push_s32 (;46;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_u64" (func $wit_dylib_push_u64 (;47;) (type 10) (param i32 i64)))
-  (import "env" "wit_dylib_push_s64" (func $wit_dylib_push_s64 (;48;) (type 10) (param i32 i64)))
-  (import "env" "wit_dylib_push_f32" (func $wit_dylib_push_f32 (;49;) (type 11) (param i32 f32)))
-  (import "env" "wit_dylib_push_f64" (func $wit_dylib_push_f64 (;50;) (type 12) (param i32 f64)))
-  (import "env" "wit_dylib_push_string" (func $wit_dylib_push_string (;51;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_record" (func $wit_dylib_push_record (;52;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_tuple" (func $wit_dylib_push_tuple (;53;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_flags" (func $wit_dylib_push_flags (;54;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_enum" (func $wit_dylib_push_enum (;55;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_borrow" (func $wit_dylib_push_borrow (;56;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_own" (func $wit_dylib_push_own (;57;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_future" (func $wit_dylib_push_future (;58;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_stream" (func $wit_dylib_push_stream (;59;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_variant" (func $wit_dylib_push_variant (;60;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_option" (func $wit_dylib_push_option (;61;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_result" (func $wit_dylib_push_result (;62;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_push_list" (func $wit_dylib_push_list (;63;) (type 1) (param i32 i32 i32 i32) (result i32)))
-  (import "env" "wit_dylib_list_append" (func $wit_dylib_list_append (;64;) (type 4) (param i32 i32)))
-  (import "env" "wit_dylib_push_map" (func $wit_dylib_push_map (;65;) (type 13) (param i32 i32 i32)))
-  (import "env" "wit_dylib_map_append" (func $wit_dylib_map_append (;66;) (type 4) (param i32 i32)))
-  (import "$root" "x" (func $x (;67;) (type 14)))
+  (import "env" "wit_dylib_pop_union" (func $wit_dylib_pop_union (;30;) (type 5) (param i32 i32) (result i32)))
+  (import "env" "wit_dylib_pop_option" (func $wit_dylib_pop_option (;31;) (type 5) (param i32 i32) (result i32)))
+  (import "env" "wit_dylib_pop_result" (func $wit_dylib_pop_result (;32;) (type 5) (param i32 i32) (result i32)))
+  (import "env" "wit_dylib_pop_string" (func $wit_dylib_pop_string (;33;) (type 5) (param i32 i32) (result i32)))
+  (import "env" "wit_dylib_pop_list" (func $wit_dylib_pop_list (;34;) (type 9) (param i32 i32 i32) (result i32)))
+  (import "env" "wit_dylib_pop_list_iter_next" (func $wit_dylib_pop_list_iter_next (;35;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_pop_list_iter" (func $wit_dylib_pop_list_iter (;36;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_pop_map" (func $wit_dylib_pop_map (;37;) (type 5) (param i32 i32) (result i32)))
+  (import "env" "wit_dylib_pop_map_iter_next" (func $wit_dylib_pop_map_iter_next (;38;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_pop_map_iter" (func $wit_dylib_pop_map_iter (;39;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_bool" (func $wit_dylib_push_bool (;40;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_char" (func $wit_dylib_push_char (;41;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_u8" (func $wit_dylib_push_u8 (;42;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_s8" (func $wit_dylib_push_s8 (;43;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_u16" (func $wit_dylib_push_u16 (;44;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_s16" (func $wit_dylib_push_s16 (;45;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_u32" (func $wit_dylib_push_u32 (;46;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_s32" (func $wit_dylib_push_s32 (;47;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_u64" (func $wit_dylib_push_u64 (;48;) (type 10) (param i32 i64)))
+  (import "env" "wit_dylib_push_s64" (func $wit_dylib_push_s64 (;49;) (type 10) (param i32 i64)))
+  (import "env" "wit_dylib_push_f32" (func $wit_dylib_push_f32 (;50;) (type 11) (param i32 f32)))
+  (import "env" "wit_dylib_push_f64" (func $wit_dylib_push_f64 (;51;) (type 12) (param i32 f64)))
+  (import "env" "wit_dylib_push_string" (func $wit_dylib_push_string (;52;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_record" (func $wit_dylib_push_record (;53;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_tuple" (func $wit_dylib_push_tuple (;54;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_flags" (func $wit_dylib_push_flags (;55;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_enum" (func $wit_dylib_push_enum (;56;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_borrow" (func $wit_dylib_push_borrow (;57;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_own" (func $wit_dylib_push_own (;58;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_future" (func $wit_dylib_push_future (;59;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_stream" (func $wit_dylib_push_stream (;60;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_variant" (func $wit_dylib_push_variant (;61;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_union" (func $wit_dylib_push_union (;62;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_option" (func $wit_dylib_push_option (;63;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_result" (func $wit_dylib_push_result (;64;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_push_list" (func $wit_dylib_push_list (;65;) (type 1) (param i32 i32 i32 i32) (result i32)))
+  (import "env" "wit_dylib_list_append" (func $wit_dylib_list_append (;66;) (type 4) (param i32 i32)))
+  (import "env" "wit_dylib_push_map" (func $wit_dylib_push_map (;67;) (type 13) (param i32 i32 i32)))
+  (import "env" "wit_dylib_map_append" (func $wit_dylib_map_append (;68;) (type 4) (param i32 i32)))
+  (import "$root" "x" (func $x (;69;) (type 14)))
   (import "env" "__table_base" (global $__table_base (;0;) i32))
   (import "env" "__memory_base" (global $__memory_base (;1;) i32))
-  (import "$root" "[context-get-0]" (func $"[context-get-0]" (;68;) (type 15) (result i32)))
-  (import "$root" "[context-set-0]" (func $"[context-set-0]" (;69;) (type 0) (param i32)))
+  (import "$root" "[context-get-0]" (func $"[context-get-0]" (;70;) (type 15) (result i32)))
+  (import "$root" "[context-set-0]" (func $"[context-set-0]" (;71;) (type 0) (param i32)))
   (import "env" "memory" (memory (;0;) 0))
   (import "env" "__indirect_function_table" (table (;0;) 0 funcref))
   (export "cabi_realloc" (func $cabi_realloc))
@@ -98,7 +100,7 @@
   (export "__wasm_apply_data_relocs" (func $__wasm_apply_data_relocs))
   (export "__wasm_call_ctors" (func $__wasm_call_ctors))
   (elem (;0;) (table 0) (global.get $__table_base) func $"adapter x")
-  (func $"adapter x" (;70;) (type 0) (param i32)
+  (func $"adapter x" (;72;) (type 0) (param i32)
     (local i32)
     call $"[context-get-0]"
     i32.const 16
@@ -111,7 +113,7 @@
     i32.add
     call $"[context-set-0]"
   )
-  (func $y (;71;) (type 14)
+  (func $y (;73;) (type 14)
     (local i32 i32 i32)
     call $"[context-get-0]"
     i32.const 16
@@ -133,7 +135,7 @@
     local.get 1
     i32.store
   )
-  (func $cabi_post_y (;72;) (type 14)
+  (func $cabi_post_y (;74;) (type 14)
     (local i32 i32)
     call $"[context-get-0]"
     local.set 0
@@ -154,10 +156,10 @@
     i32.add
     call $"[context-set-0]"
   )
-  (func $__wasm_apply_data_relocs (;73;) (type 14)
+  (func $__wasm_apply_data_relocs (;75;) (type 14)
     global.get $__memory_base
     global.get $__memory_base
-    i32.const 196
+    i32.const 204
     i32.add
     i32.store offset=4
     global.get $__memory_base
@@ -165,7 +167,7 @@
     i32.store offset=8
     global.get $__memory_base
     global.get $__memory_base
-    i32.const 198
+    i32.const 206
     i32.add
     i32.store offset=44
     global.get $__memory_base
@@ -179,11 +181,11 @@
     i32.add
     i32.store offset=80
   )
-  (func $__wasm_call_ctors (;74;) (type 14)
+  (func $__wasm_call_ctors (;76;) (type 14)
     i32.const 64
     global.get $__memory_base
     i32.add
     call $wit_dylib_initialize
   )
-  (data (;0;) (global.get $__memory_base) "/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/ff/ff/ff/ff/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/ff/ff/ff/ff/03/00/00/00/01/00/00/00/00/00/00/00/01/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00x/00y/00")
+  (data (;0;) (global.get $__memory_base) "/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/ff/ff/ff/ff/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/ff/ff/ff/ff/04/00/00/00/01/00/00/00/00/00/00/00/01/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00/00x/00y/00")
 )

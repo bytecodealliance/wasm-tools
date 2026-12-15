@@ -3,7 +3,7 @@ use std::mem;
 use wasm_encoder::{Function, MemArg};
 use wit_parser::TypeId;
 
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 #[derive(Default)]
 pub struct Metadata {
@@ -14,6 +14,7 @@ pub struct Metadata {
     pub flags: Vec<Flags>,
     pub tuples: Vec<Tuple>,
     pub variants: Vec<Variant>,
+    pub unions: Vec<Union>,
     pub enums: Vec<Enum>,
     pub options: Vec<WitOption>,
     pub results: Vec<WitResult>,
@@ -79,6 +80,13 @@ pub struct Variant {
     pub interface: Option<String>,
     pub name: String,
     pub cases: Vec<(String, Option<Type>)>,
+}
+
+pub struct Union {
+    pub id: TypeId,
+    pub interface: Option<String>,
+    pub name: String,
+    pub cases: Vec<(String, Type)>,
 }
 
 pub struct Enum {
@@ -191,6 +199,7 @@ pub enum Type {
     Flags(usize),
     Tuple(usize),
     Variant(usize),
+    Union(usize),
     Enum(usize),
     Option(usize),
     Result(usize),
@@ -248,6 +257,7 @@ impl Metadata {
         let flags = encoder.encode_list(&self.flags, Encoder::encode_flags);
         let tuples = encoder.encode_list(&self.tuples, Encoder::encode_tuples);
         let variants = encoder.encode_list(&self.variants, Encoder::encode_variants);
+        let unions = encoder.encode_list(&self.unions, Encoder::encode_unions);
         let enums = encoder.encode_list(&self.enums, Encoder::encode_enums);
         let options = encoder.encode_list(&self.options, Encoder::encode_options);
         let results = encoder.encode_list(&self.results, Encoder::encode_results);
@@ -279,6 +289,7 @@ impl Metadata {
             futures,
             streams,
             aliases,
+            unions,
         ] {
             encoder.put_usize(len);
             if len > 0 {
@@ -480,6 +491,29 @@ impl Encoder {
             for (name, ty) in cases {
                 self.string_ptr(name);
                 self.opt_ty(ty.as_ref());
+            }
+        }
+    }
+
+    fn encode_unions(&mut self, unions: &[Union]) {
+        let mut deferred = Vec::new();
+        for u in unions {
+            let Union {
+                id: _,
+                interface,
+                name,
+                cases,
+            } = u;
+            self.opt_string_ptr(interface.as_deref());
+            self.string_ptr(name);
+            self.list(cases, &mut deferred);
+        }
+
+        for (sym, cases) in deferred {
+            self.bind(sym);
+            for (name, ty) in cases {
+                self.string_ptr(name);
+                self.ty(ty);
             }
         }
     }
@@ -791,6 +825,7 @@ impl Encoder {
             Type::Future(i) => index(26, i),
             Type::Stream(i) => index(27, i),
             Type::Alias(i) => index(28, i),
+            Type::Union(i) => index(29, i),
         };
         self.put_u32(val);
     }

@@ -65,6 +65,7 @@ intrinsics! {
     pop_record : [ValType::I32; 2] -> [] = "wit_dylib_pop_record",
     pop_tuple : [ValType::I32; 2] -> [] = "wit_dylib_pop_tuple",
     pop_variant : [ValType::I32; 2] -> [ValType::I32] = "wit_dylib_pop_variant",
+    pop_union : [ValType::I32; 2] -> [ValType::I32] = "wit_dylib_pop_union",
     pop_option : [ValType::I32; 2] -> [ValType::I32] = "wit_dylib_pop_option",
     pop_result : [ValType::I32; 2] -> [ValType::I32] = "wit_dylib_pop_result",
     pop_string : [ValType::I32; 2] -> [ValType::I32] = "wit_dylib_pop_string",
@@ -99,6 +100,7 @@ intrinsics! {
     push_future : [ValType::I32; 3] -> [] = "wit_dylib_push_future",
     push_stream : [ValType::I32; 3] -> [] = "wit_dylib_push_stream",
     push_variant : [ValType::I32; 3] -> [] = "wit_dylib_push_variant",
+    push_union : [ValType::I32; 3] -> [] = "wit_dylib_push_union",
     push_option : [ValType::I32; 3] -> [] = "wit_dylib_push_option",
     push_result : [ValType::I32; 3] -> [] = "wit_dylib_push_result",
     push_list : [ValType::I32; 4] -> [ValType::I32] = "wit_dylib_push_list",
@@ -1020,6 +1022,18 @@ impl<'a> FunctionCompiler<'a> {
                     t.cases.iter().map(|c| c.ty.as_ref()),
                 );
             }
+            TypeDefKind::Union(t) => {
+                let metadata::Type::Union(union_index) = ty else {
+                    unreachable!()
+                };
+                self.pop_variant(
+                    dest,
+                    union_index,
+                    i.pop_union,
+                    t.tag(),
+                    t.cases.iter().map(|c| Some(&c.ty)),
+                );
+            }
             TypeDefKind::Option(t) => {
                 let metadata::Type::Option(option_index) = ty else {
                     unreachable!()
@@ -1540,6 +1554,18 @@ impl<'a> FunctionCompiler<'a> {
                     i.push_variant,
                     t.tag(),
                     t.cases.iter().map(|c| c.ty.as_ref()),
+                );
+            }
+            TypeDefKind::Union(t) => {
+                let metadata::Type::Union(union_index) = ty else {
+                    unreachable!()
+                };
+                self.push_variant(
+                    src,
+                    union_index,
+                    i.push_union,
+                    t.tag(),
+                    t.cases.iter().map(|c| Some(&c.ty)),
                 );
             }
             TypeDefKind::Option(t) => {

@@ -787,6 +787,21 @@ impl Adapter {
                 });
                 metadata::Type::Variant(index)
             }
+            TypeDefKind::Union(t) => {
+                let index = self.metadata.unions.len();
+                let cases = t
+                    .cases
+                    .iter()
+                    .map(|c| (c.name.clone(), self.lookup_ty(&c.ty)))
+                    .collect();
+                self.metadata.unions.push(metadata::Union {
+                    id,
+                    interface,
+                    name: name.unwrap(),
+                    cases,
+                });
+                metadata::Type::Union(index)
+            }
             TypeDefKind::Enum(t) => {
                 let index = self.metadata.enums.len();
                 let names = t.cases.iter().map(|f| f.name.clone()).collect();

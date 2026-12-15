@@ -51,6 +51,7 @@ typedef uint32_t wit_type_t;
 #define WIT_TYPE_FUTURE 26
 #define WIT_TYPE_STREAM 27
 #define WIT_TYPE_ALIAS 28
+#define WIT_TYPE_UNION 29
 #define WIT_TYPE_EMPTY 0xff
 
 typedef void(*wit_import_fn_t)(void* cx);
@@ -174,6 +175,13 @@ typedef struct wit_variant {
      const wit_case_t *cases;
 } wit_variant_t;
 
+typedef struct wit_union_t {
+     const char *interface;
+     const char *name;
+     size_t ncases;
+     const wit_case_t *cases;
+} wit_union_t;
+
 typedef struct wit_enum {
      const char *interface;
      const char *name;
@@ -273,7 +281,7 @@ typedef struct wit_alias {
      wit_type_t ty;
 } wit_alias_t;
 
-#define WIT_CURRENT_VERSION 3
+#define WIT_CURRENT_VERSION 4
 
 typedef struct wit {
      uint32_t version; // `WIT_V*`
@@ -310,6 +318,8 @@ typedef struct wit {
      const wit_stream_t *streams;
      size_t num_aliases;
      const wit_alias_t *aliases;
+     size_t num_unions;
+     const wit_union_t *unions;
 } wit_t;
 
 // Invoked during `__wasm_call_ctors` with an in-memory `wit_t` data structure.
@@ -398,6 +408,7 @@ void wit_dylib_push_tuple(void *cx, size_t ty);
 void wit_dylib_push_option(void *cx, size_t ty, uint32_t discr);
 void wit_dylib_push_result(void *cx, size_t ty, uint32_t discr);
 void wit_dylib_push_variant(void *cx, size_t ty, uint32_t discr);
+void wit_dylib_push_union(void *cx, size_t ty, uint32_t discr);
 // If this function returns false then it means that `bytes`/`len` need to be pushed
 // one-by-one. If a true value is returned then it's assume that `bytes` and
 // `len` is now owned by the engine.
@@ -450,6 +461,7 @@ size_t wit_dylib_pop_string(void *cx, char **ptr);
 uint32_t wit_dylib_pop_option(void *cx, size_t type_index);
 uint32_t wit_dylib_pop_result(void *cx, size_t type_index);
 uint32_t wit_dylib_pop_variant(void *cx, size_t type_index);
+uint32_t wit_dylib_pop_union(void *cx, size_t type_index);
 // When a record or tuple is popped that means that the language's
 // representation is being destructured. This pops a language value from the
 // stack and then pushes the fields back to the stack. The last field should be

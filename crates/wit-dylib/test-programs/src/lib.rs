@@ -532,6 +532,25 @@ impl Call for Cx<'_> {
         self.push_own(Val::Variant(discr, payload))
     }
 
+    fn pop_union(&mut self, _ty: Union) -> u32 {
+        match self.always_pop() {
+            Cow::Borrowed(Val::Union(discr, payload)) => {
+                self.stack.push(Cow::Borrowed(payload));
+                *discr
+            }
+            Cow::Owned(Val::Union(discr, payload)) => {
+                self.stack.push(Cow::Owned(*payload));
+                discr
+            }
+            Cow::Borrowed(_) | Cow::Owned(_) => invalid(),
+        }
+    }
+
+    fn push_union(&mut self, _ty: Union, discr: u32) {
+        let payload = self.pop_payload(true).unwrap();
+        self.push_own(Val::Union(discr, payload))
+    }
+
     fn pop_record(&mut self, _ty: Record) {
         match self.always_pop() {
             Cow::Borrowed(Val::Record(fields)) => {
@@ -711,6 +730,7 @@ pub enum Val {
     Option(Option<Box<Val>>),
     Result(Result<Option<Box<Val>>, Option<Box<Val>>>),
     Variant(u32, Option<Box<Val>>),
+    Union(u32, Box<Val>),
     GenericList(Vec<Val>),
     ByteList(Vec<u8>),
     Map(BTreeMap<Key, Val>),
