@@ -657,6 +657,16 @@ impl<'a> Resolver<'a> {
                     }
                 }
             }
+            ComponentDefinedType::Union(u) => {
+                let mut ns = Namespace::default();
+                for case in u.cases.iter_mut() {
+                    if self.phase == Phase::Resolve {
+                        ns.register(case.id, "union case")?;
+                    }
+
+                    self.component_val_type(&mut case.ty)?;
+                }
+            }
             ComponentDefinedType::List(List { element: t })
             | ComponentDefinedType::FixedLengthList(FixedLengthList {
                 element: t,

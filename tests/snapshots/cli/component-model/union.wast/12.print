@@ -1,0 +1,7 @@
+(component
+  (import "r1" (type $r1 (;0;) (sub resource)))
+  (import "r2" (type $r2 (;1;) (sub resource)))
+  (type (;2;) (own $r1))
+  (type (;3;) (own $r2))
+  (type (;4;) (union (case "a" 2) (case "b" 3)))
+)

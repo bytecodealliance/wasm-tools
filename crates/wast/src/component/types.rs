@@ -385,6 +385,7 @@ pub enum ComponentDefinedType<'a> {
     Primitive(PrimitiveValType),
     Record(Record<'a>),
     Variant(Variant<'a>),
+    Union(Union<'a>),
     List(List<'a>),
     Map(Map<'a>),
     FixedLengthList(FixedLengthList<'a>),
@@ -406,6 +407,8 @@ impl<'a> ComponentDefinedType<'a> {
             Ok(Self::Record(parser.parse()?))
         } else if l.peek::<kw::variant>()? {
             Ok(Self::Variant(parser.parse()?))
+        } else if l.peek::<kw::union>()? {
+            Ok(Self::Union(parser.parse()?))
         } else if l.peek::<kw::list>()? {
             parse_list(parser)
         } else if l.peek::<kw::map>()? {
@@ -542,6 +545,48 @@ pub struct VariantCase<'a> {
 }
 
 impl<'a> Parse<'a> for VariantCase<'a> {
+    fn parse(parser: Parser<'a>) -> Result<Self> {
+        let span = parser.parse::<kw::case>()?.0;
+        let id = parser.parse()?;
+        let name = parser.parse()?;
+        let ty = parser.parse()?;
+        Ok(Self { span, id, name, ty })
+    }
+}
+
+/// A union defined type (which is a specialization of the variant type).
+#[derive(Debug)]
+pub struct Union<'a> {
+    /// The cases of the union type.
+    pub cases: Vec<UnionCase<'a>>,
+}
+
+impl<'a> Parse<'a> for Union<'a> {
+    fn parse(parser: Parser<'a>) -> Result<Self> {
+        parser.parse::<kw::union>()?;
+        let mut cases = Vec::new();
+        while !parser.is_empty() {
+            cases.push(parser.parens(|p| p.parse())?);
+        }
+        Ok(Self { cases })
+    }
+}
+
+/// A case of a union type.
+#[derive(Debug)]
+pub struct UnionCase<'a> {
+    /// Where this `case` was defined
+    pub span: Span,
+    /// An optional identifier to refer to this case by as part of name
+    /// resolution.
+    pub id: Option<Id<'a>>,
+    /// The name of the case.
+    pub name: &'a str,
+    /// The type of the case.
+    pub ty: ComponentValType<'a>,
+}
+
+impl<'a> Parse<'a> for UnionCase<'a> {
     fn parse(parser: Parser<'a>) -> Result<Self> {
         let span = parser.parse::<kw::case>()?.0;
         let id = parser.parse()?;

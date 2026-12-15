@@ -1,0 +1,127 @@
+{
+  "source_filename": "tests/cli/component-model/union.wast",
+  "commands": [
+    {
+      "type": "module",
+      "line": 4,
+      "filename": "union.0.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "module",
+      "line": 20,
+      "filename": "union.1.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 36,
+      "filename": "union.2.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 42,
+      "filename": "union.3.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 48,
+      "filename": "union.4.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 52,
+      "filename": "union.5.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 58,
+      "filename": "union.6.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 65,
+      "filename": "union.7.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 72,
+      "filename": "union.8.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "module",
+      "line": 80,
+      "filename": "union.9.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 85,
+      "filename": "union.10.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 92,
+      "filename": "union.11.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "module",
+      "line": 101,
+      "filename": "union.12.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 109,
+      "filename": "union.13.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 118,
+      "filename": "union.14.wasm",
+      "module_type": "binary",
+      "text": "union cases are not distinguishable"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 128,
+      "filename": "union.15.wasm",
+      "module_type": "binary",
+      "text": "union case `a` cannot have a `union` type"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 135,
+      "filename": "union.16.wasm",
+      "module_type": "binary",
+      "text": "union case `a` cannot have a `option` type"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 141,
+      "filename": "union.17.wasm",
+      "module_type": "binary",
+      "text": "union case `a` cannot have a `result` type"
+    }
+  ]
+}
