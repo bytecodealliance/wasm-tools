@@ -1,6 +1,6 @@
 use crate::{
-    Enum, Flags, ImportFunction, Key, List, Map, Own, Resource, Type, Val, Variant, Wit, WitOption,
-    WitResult,
+    Enum, Flags, ImportFunction, Key, List, Map, Own, Resource, Type, Union, Val, Variant, Wit,
+    WitOption, WitResult,
 };
 use rand::distr::{SampleString, StandardUniform};
 use rand::rngs::SmallRng;
@@ -61,6 +61,7 @@ impl Generator {
             Type::Flags(f) => Val::Flags(self.flags(f)),
             Type::Enum(t) => Val::Enum(self.enum_(t)),
             Type::Variant(t) => self.variant(t),
+            Type::Union(t) => self.union(t),
             Type::Option(t) => Val::Option(self.option(t)),
             Type::Result(t) => Val::Result(self.result(t)),
             Type::Alias(t) => self.generate(t.ty()),
@@ -148,6 +149,15 @@ impl Generator {
         let payload_ty = ty.cases().nth(case as usize).unwrap().1;
         let payload = payload_ty.map(|t| Box::new(self.generate(t)));
         Val::Variant(case, payload)
+    }
+
+    fn union(&mut self, ty: Union) -> Val {
+        // count the size for the discriminant
+        self.discount(4);
+        let case = self.rng.random_range(0..ty.cases().len() as u32);
+        let payload_ty = ty.cases().nth(case as usize).unwrap().1;
+        let payload = Box::new(self.generate(payload_ty));
+        Val::Union(case, payload)
     }
 
     fn option(&mut self, ty: WitOption) -> Option<Box<Val>> {

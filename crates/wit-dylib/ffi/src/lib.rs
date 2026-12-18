@@ -310,6 +310,16 @@ macro_rules! export {
         }
 
         #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn wit_dylib_pop_union(cx: *mut u8, ty: usize) -> u32 {
+            unsafe { <$name as $crate::RawInterpreter>::raw_pop_union(cx, ty) }
+        }
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn wit_dylib_push_union(cx: *mut u8, ty: usize, discr: u32) {
+            unsafe { <$name as $crate::RawInterpreter>::raw_push_union(cx, ty, discr) }
+        }
+
+        #[unsafe(no_mangle)]
         pub unsafe extern "C" fn wit_dylib_pop_string(cx: *mut u8, ptr: &mut *const u8) -> usize {
             unsafe { <$name as $crate::RawInterpreter>::raw_pop_string(cx, ptr) }
         }
@@ -451,6 +461,7 @@ pub trait Call {
     fn pop_option(&mut self, ty: WitOption) -> u32;
     fn pop_result(&mut self, ty: WitResult) -> u32;
     fn pop_variant(&mut self, ty: Variant) -> u32;
+    fn pop_union(&mut self, ty: Union) -> u32;
     fn pop_record(&mut self, ty: Record);
     fn pop_tuple(&mut self, ty: Tuple);
 
@@ -488,6 +499,7 @@ pub trait Call {
     fn push_future(&mut self, ty: Future, handle: u32);
     fn push_stream(&mut self, ty: Stream, handle: u32);
     fn push_variant(&mut self, ty: Variant, discr: u32);
+    fn push_union(&mut self, ty: Union, discr: u32);
     fn push_option(&mut self, ty: WitOption, is_some: bool);
     fn push_result(&mut self, ty: WitResult, is_err: bool);
     unsafe fn push_raw_list(&mut self, ty: List, ptr: *mut u8, len: usize) -> bool {
@@ -776,6 +788,14 @@ pub trait RawInterpreter: Interpreter {
         }
     }
 
+    unsafe fn raw_pop_union(cx: *mut u8, ty: usize) -> u32 {
+        debug_println!("pop_union({cx:?}, {ty})");
+        unsafe {
+            let wit = Wit::from_raw(WIT_T);
+            Self::cx_mut(cx).pop_union(wit.union_(ty))
+        }
+    }
+
     unsafe fn raw_pop_list(cx: *mut u8, ty: usize, retptr: &mut *const u8) -> usize {
         debug_println!("pop_list({cx:?}, {ty})");
         unsafe {
@@ -989,6 +1009,14 @@ pub trait RawInterpreter: Interpreter {
         unsafe {
             let wit = Wit::from_raw(WIT_T);
             Self::cx_mut(cx).push_variant(wit.variant(ty), discr)
+        }
+    }
+
+    unsafe fn raw_push_union(cx: *mut u8, ty: usize, discr: u32) {
+        debug_println!("push_union({cx:?}, {ty}, {discr:#x})");
+        unsafe {
+            let wit = Wit::from_raw(WIT_T);
+            Self::cx_mut(cx).push_union(wit.union_(ty), discr)
         }
     }
 

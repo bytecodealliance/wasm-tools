@@ -640,6 +640,9 @@ impl<O: Output> WitPrinter<O> {
                     TypeDefKind::Variant(_) => {
                         bail!("resolve has unnamed variant type")
                     }
+                    TypeDefKind::Union(_) => {
+                        bail!("resolve has unnamed union type")
+                    }
                     TypeDefKind::List(ty) => {
                         self.output.ty("list", TypeKind::BuiltIn);
                         self.output.generic_args_start();
@@ -825,6 +828,7 @@ impl<O: Output> WitPrinter<O> {
                     TypeDefKind::Variant(v) => {
                         self.declare_variant(resolve, ty.name.as_deref(), v)?
                     }
+                    TypeDefKind::Union(u) => self.declare_union(resolve, ty.name.as_deref(), u)?,
                     TypeDefKind::Option(t) => {
                         self.declare_option(resolve, ty.name.as_deref(), t)?
                     }
@@ -977,6 +981,33 @@ impl<O: Output> WitPrinter<O> {
                 self.print_type_name(resolve, &ty)?;
                 self.output.str(")");
             }
+            self.output.str(",");
+            self.output.newline();
+        }
+        self.output.indent_end();
+        Ok(())
+    }
+
+    fn declare_union(
+        &mut self,
+        resolve: &Resolve,
+        name: Option<&str>,
+        union: &Union,
+    ) -> Result<()> {
+        let name = match name {
+            Some(name) => name,
+            None => bail!("document has unnamed union type"),
+        };
+        self.output.keyword("union");
+        self.output.str(" ");
+        self.print_name_type(name, TypeKind::Union);
+        self.output.indent_start();
+        for case in &union.cases {
+            self.print_docs(&case.docs);
+            self.print_name_case(&case.name);
+            self.output.str("(");
+            self.print_type_name(resolve, &case.ty)?;
+            self.output.str(")");
             self.output.str(",");
             self.output.newline();
         }
@@ -1282,6 +1313,7 @@ fn is_keyword(name: &str) -> bool {
             | "record"
             | "flags"
             | "variant"
+            | "union"
             | "enum"
             | "bool"
             | "string"
@@ -1482,6 +1514,8 @@ pub enum TypeKind {
     TypeImport,
     /// A user-defined type name.
     TypeName,
+    /// A union type name.
+    Union,
     /// A variant type name.
     Variant,
     /// A version declaration.

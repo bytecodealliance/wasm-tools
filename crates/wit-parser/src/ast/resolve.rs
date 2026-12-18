@@ -82,6 +82,7 @@ pub struct Resolver<'a> {
 #[derive(PartialEq, Eq, Hash)]
 enum Key {
     Variant(Vec<(String, Option<Type>)>),
+    Union(Vec<(String, Type)>),
     BorrowHandle(TypeId),
     Record(Vec<(String, Type)>),
     Flags(Vec<String>),
@@ -1365,7 +1366,7 @@ impl<'a> Resolver<'a> {
                     .cases
                     .iter()
                     .map(|case| {
-                        Ok(Case {
+                        Ok(VariantCase {
                             docs: self.docs(&case.docs),
                             name: case.name.name.to_string(),
                             ty: self.resolve_optional_type(case.ty.as_ref(), stability)?,
@@ -1374,6 +1375,25 @@ impl<'a> Resolver<'a> {
                     })
                     .collect::<ParseResult<Vec<_>>>()?;
                 TypeDefKind::Variant(Variant { cases })
+            }
+            ast::Type::Union(union) => {
+                if union.cases.is_empty() {
+                    return Err(ParseError::new_syntax(union.span, "empty union".to_owned()));
+                }
+                check_unique_names("case", union.cases.iter().map(|c| &c.name))?;
+                let cases = union
+                    .cases
+                    .iter()
+                    .map(|case| {
+                        Ok(UnionCase {
+                            docs: self.docs(&case.docs),
+                            name: case.name.name.to_string(),
+                            ty: self.resolve_type(&case.ty, stability)?,
+                            span: case.name.span,
+                        })
+                    })
+                    .collect::<ParseResult<Vec<_>>>()?;
+                TypeDefKind::Union(Union { cases })
             }
             ast::Type::Enum(e) => {
                 if e.cases.is_empty() {
@@ -1501,6 +1521,7 @@ impl<'a> Resolver<'a> {
                 // explicit stability if applicable:
                 TypeDefKind::Resource
                 | TypeDefKind::Variant(_)
+                | TypeDefKind::Union(_)
                 | TypeDefKind::Record(_)
                 | TypeDefKind::Flags(_)
                 | TypeDefKind::Enum(_)
@@ -1554,6 +1575,12 @@ impl<'a> Resolver<'a> {
             TypeDefKind::Type(t) => return *t,
             TypeDefKind::Variant(v) => Key::Variant(
                 v.cases
+                    .iter()
+                    .map(|case| (case.name.clone(), case.ty))
+                    .collect::<Vec<_>>(),
+            ),
+            TypeDefKind::Union(u) => Key::Union(
+                u.cases
                     .iter()
                     .map(|case| (case.name.clone(), case.ty))
                     .collect::<Vec<_>>(),
@@ -2070,6 +2097,11 @@ fn collect_deps<'a>(ty: &ast::Type<'a>, deps: &mut Vec<ast::Id<'a>>) {
                 if let Some(ty) = &case.ty {
                     collect_deps(ty, deps);
                 }
+            }
+        }
+        ast::Type::Union(union) => {
+            for case in union.cases.iter() {
+                collect_deps(&case.ty, deps);
             }
         }
         ast::Type::Option(ast::Option_ { ty, .. })

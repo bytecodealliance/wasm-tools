@@ -2,7 +2,7 @@ use std::fmt::{self, Display};
 
 use crate::{
     Docs, Enum, EnumCase, Field, Flag, Flags, Record, Render, RenderOpts, Resource, ResourceFunc,
-    Result_, Tuple, Variant, ident::Ident,
+    Result_, Tuple, Union, Variant, ident::Ident,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -237,6 +237,75 @@ where
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+pub struct UnionCase {
+    name: Ident,
+    #[cfg_attr(feature = "serde", serde(rename = "type"))]
+    type_: Type,
+    docs: Option<Docs>,
+}
+
+impl UnionCase {
+    pub fn new(name: impl Into<Ident>, ty: Type) -> Self {
+        Self {
+            name: name.into(),
+            type_: ty,
+            docs: None,
+        }
+    }
+
+    pub fn set_name(&mut self, name: impl Into<Ident>) {
+        self.name = name.into();
+    }
+
+    pub fn name(&self) -> &Ident {
+        &self.name
+    }
+
+    pub fn name_mut(&mut self) -> &mut Ident {
+        &mut self.name
+    }
+
+    pub fn type_(&self) -> &Type {
+        &self.type_
+    }
+
+    pub fn type_mut(&mut self) -> &mut Type {
+        &mut self.type_
+    }
+
+    pub fn set_docs(&mut self, docs: Option<impl Into<Docs>>) {
+        self.docs = docs.map(|d| d.into());
+    }
+
+    pub fn docs(&self) -> &Option<Docs> {
+        &self.docs
+    }
+}
+
+impl<N> Into<UnionCase> for (N, Type)
+where
+    N: Into<Ident>,
+{
+    fn into(self) -> UnionCase {
+        UnionCase::new(self.0, self.1)
+    }
+}
+
+impl<N, D> Into<UnionCase> for (N, Type, D)
+where
+    N: Into<Ident>,
+    D: Into<Docs>,
+{
+    fn into(self) -> UnionCase {
+        let mut field = UnionCase::new(self.0, self.1);
+        field.set_docs(Some(self.2.into()));
+        field
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub struct TypeDef {
     name: Ident,
     kind: TypeDefKind,
@@ -345,6 +414,7 @@ pub enum TypeDefKind {
     Resource(Resource),
     Flags(Flags),
     Variant(Variant),
+    Union(Union),
     Enum(Enum),
     Type(Type),
 }
@@ -480,6 +550,20 @@ impl Render for TypeDef {
                             write!(f, "{}{},\n", opts.spaces(), case.name)?;
                         }
                     }
+                }
+                write!(f, "{}}}\n", opts.spaces())?;
+            }
+            TypeDefKind::Union(union) => {
+                if let Some(docs) = &self.docs {
+                    docs.render(f, opts)?;
+                }
+                write!(f, "{}union {} {{\n", opts.spaces(), self.name)?;
+                for case in &union.cases {
+                    let opts = opts.indent();
+                    if let Some(docs) = &case.docs {
+                        docs.render(f, &opts)?;
+                    }
+                    write!(f, "{}{}({}),\n", opts.spaces(), case.name, case.type_)?;
                 }
                 write!(f, "{}}}\n", opts.spaces())?;
             }

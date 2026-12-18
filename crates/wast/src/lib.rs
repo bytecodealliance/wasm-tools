@@ -532,6 +532,7 @@ pub mod kw {
     custom_keyword!(float32);
     custom_keyword!(float64);
     custom_keyword!(variant);
+    custom_keyword!(union);
     custom_keyword!(flags);
     custom_keyword!(option);
     custom_keyword!(tuple);

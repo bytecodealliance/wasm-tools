@@ -1,0 +1,11 @@
+(component
+  (type $o (;0;) (record (field "a" u32)))
+  (import "o" (type $o' (;1;) (eq $o)))
+  (import "r" (type $r (;2;) (sub resource)))
+  (type (;3;) (list u8))
+  (type (;4;) (own $r))
+  (type $u (;5;) (union (case "num" u32) (case "str" string) (case "list" 3) (case "obj" $o') (case "res" 4)))
+  (import "u" (type $u' (;6;) (eq $u)))
+  (type (;7;) (func (param "x" $u') (result $u')))
+  (import "f" (func (;0;) (type 7)))
+)

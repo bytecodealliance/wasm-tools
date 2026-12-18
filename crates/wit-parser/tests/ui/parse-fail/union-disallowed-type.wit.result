@@ -1,0 +1,5 @@
+union case `a` cannot have a `option` type
+     --> tests/ui/parse-fail/union-disallowed-type.wit:5:13
+      |
+    5 |   union u { a(option<u32>) }
+      |             ^

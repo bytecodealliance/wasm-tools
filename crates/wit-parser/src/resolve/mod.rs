@@ -17,6 +17,7 @@ use semver::Version;
 use serde_derive::Serialize;
 #[cfg(feature = "std")]
 use std::collections::hash_map::Entry;
+use wasmparser::component_types::{ComponentTypeKind, DistinguishableKinds};
 
 use crate::ast::lex::Span;
 use crate::ast::{ParsedUsePath, parse_use_path};
@@ -473,6 +474,7 @@ impl Resolve {
                 TypeDefKind::List(_)
                 | TypeDefKind::Map(_, _)
                 | TypeDefKind::Variant(_)
+                | TypeDefKind::Union(_)
                 | TypeDefKind::Enum(_)
                 | TypeDefKind::Option(_)
                 | TypeDefKind::Result(_)
@@ -3993,6 +3995,12 @@ impl Remap {
                     }
                 }
             }
+            Union(u) => {
+                for case in u.cases.iter_mut() {
+                    self.update_ty(resolve, &mut case.ty, case.span)?;
+                }
+                check_union_cases(resolve, u)?;
+            }
             Option(t)
             | List(t, ..)
             | FixedLengthList(t, ..)
@@ -4488,6 +4496,11 @@ impl Remap {
                 .iter()
                 .filter_map(|case| case.ty.as_ref())
                 .any(|ty| self.type_has_borrow(resolve, ty)),
+            TypeDefKind::Union(u) => u
+                .cases
+                .iter()
+                .map(|case| &case.ty)
+                .any(|ty| self.type_has_borrow(resolve, ty)),
             TypeDefKind::Handle(Handle::Borrow(_)) => true,
             TypeDefKind::Handle(Handle::Own(_)) => false,
             TypeDefKind::Resource => false,
@@ -4514,6 +4527,91 @@ impl Remap {
             TypeDefKind::Unknown => unreachable!(),
         }
     }
+}
+
+/// Follows type aliases to reach the base definition.
+fn dealias_type_id(resolve: &Resolve, mut id: TypeId) -> TypeId {
+    while let TypeDefKind::Type(Type::Id(next)) = resolve.types[id].kind {
+        id = next;
+    }
+    id
+}
+
+/// Gets the wasmparser [ComponentTypeKind] for a WIT [Type].
+fn component_type_kind(resolve: &Resolve, ty: &Type) -> ComponentTypeKind<TypeId> {
+    match ty {
+        Type::Bool => ComponentTypeKind::Bool,
+        Type::U8 => ComponentTypeKind::U8,
+        Type::U16 => ComponentTypeKind::U16,
+        Type::U32 => ComponentTypeKind::U32,
+        Type::U64 => ComponentTypeKind::U64,
+        Type::S8 => ComponentTypeKind::S8,
+        Type::S16 => ComponentTypeKind::S16,
+        Type::S32 => ComponentTypeKind::S32,
+        Type::S64 => ComponentTypeKind::S64,
+        Type::F32 => ComponentTypeKind::F32,
+        Type::F64 => ComponentTypeKind::F64,
+        Type::Char => ComponentTypeKind::Char,
+        Type::String => ComponentTypeKind::String,
+        Type::ErrorContext => ComponentTypeKind::ErrorContext,
+        Type::Id(id) => match &resolve.types[*id].kind {
+            TypeDefKind::Type(t) => component_type_kind(resolve, t),
+            TypeDefKind::Record(_) => ComponentTypeKind::Record,
+            TypeDefKind::Variant(_) => ComponentTypeKind::Variant,
+            TypeDefKind::Union(_) => ComponentTypeKind::Union,
+            TypeDefKind::List(_) => ComponentTypeKind::List,
+            TypeDefKind::Map(..) => ComponentTypeKind::Map,
+            TypeDefKind::FixedLengthList(..) => ComponentTypeKind::FixedLengthList,
+            TypeDefKind::Tuple(_) => ComponentTypeKind::Tuple,
+            TypeDefKind::Flags(_) => ComponentTypeKind::Flags,
+            TypeDefKind::Enum(_) => ComponentTypeKind::Enum,
+            TypeDefKind::Option(_) => ComponentTypeKind::Option,
+            TypeDefKind::Result(_) => ComponentTypeKind::Result,
+            TypeDefKind::Resource => ComponentTypeKind::Own(*id),
+            TypeDefKind::Handle(Handle::Own(r)) => {
+                ComponentTypeKind::Own(dealias_type_id(resolve, *r))
+            }
+            TypeDefKind::Handle(Handle::Borrow(r)) => {
+                ComponentTypeKind::Borrow(dealias_type_id(resolve, *r))
+            }
+            TypeDefKind::Future(_) => ComponentTypeKind::Future,
+            TypeDefKind::Stream(_) => ComponentTypeKind::Stream,
+            TypeDefKind::Unknown => unreachable!(),
+        },
+    }
+}
+
+/// Validates that all cases in a union are valid and pairwise distinguishable.
+fn check_union_cases(resolve: &Resolve, union: &Union) -> ResolveResult<()> {
+    let mut case_kinds: Vec<DistinguishableKinds<TypeId>> = Vec::with_capacity(union.cases.len());
+    for case in union.cases.iter() {
+        let kinds = DistinguishableKinds::from_type_kind(component_type_kind(resolve, &case.ty));
+        if !kinds.valid() {
+            let desc = match &case.ty {
+                Type::Id(id) => resolve.types[dealias_type_id(resolve, *id)].kind.as_str(),
+                Type::ErrorContext => "error-context",
+                _ => unreachable!(),
+            };
+            return Err(ResolveError::new_semantic(
+                case.span,
+                format!("union case `{}` cannot have a `{desc}` type", case.name),
+            ));
+        }
+        // As in wasmparser, this is quadratic but expected to have a small N.
+        for (prev, prev_kinds) in union.cases.iter().zip(&case_kinds) {
+            if kinds.overlaps(prev_kinds) {
+                return Err(ResolveError::new_semantic(
+                    case.span,
+                    format!(
+                        "union cases are not distinguishable: `{}` and `{}`",
+                        prev.name, case.name
+                    ),
+                ));
+            }
+        }
+        case_kinds.push(kinds);
+    }
+    Ok(())
 }
 
 /// Errors if a type at index `first_new` or later in `resolve.types` is

@@ -152,6 +152,21 @@ impl Printer<'_, '_> {
         Ok(())
     }
 
+    pub(crate) fn print_union_type(&mut self, state: &State, cases: &[UnionCase]) -> Result<()> {
+        self.start_group("union")?;
+        for case in cases {
+            self.result.write_str(" ")?;
+            self.start_group("case ")?;
+            self.print_str(case.name)?;
+            self.result.write_str(" ")?;
+            self.print_component_val_type(state, &case.ty)?;
+            self.end_group()?;
+        }
+        self.end_group()?;
+
+        Ok(())
+    }
+
     pub(crate) fn print_list_type(
         &mut self,
         state: &State,
@@ -285,6 +300,7 @@ impl Printer<'_, '_> {
             ComponentDefinedType::Primitive(ty) => self.print_primitive_val_type(ty)?,
             ComponentDefinedType::Record(fields) => self.print_record_type(state, fields)?,
             ComponentDefinedType::Variant(cases) => self.print_variant_type(state, cases)?,
+            ComponentDefinedType::Union(cases) => self.print_union_type(state, cases)?,
             ComponentDefinedType::List(ty) => self.print_list_type(state, ty)?,
             ComponentDefinedType::Map(key, value) => self.print_map_type(state, key, value)?,
             ComponentDefinedType::FixedLengthList(ty, elements) => {

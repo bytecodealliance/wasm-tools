@@ -1,0 +1,6 @@
+// parse-fail
+package foo:foo;
+
+interface foo {
+  union u { a(option<u32>) }
+}

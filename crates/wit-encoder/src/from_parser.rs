@@ -1,7 +1,7 @@
 use crate::{
     Accessor, Enum, Flags, Ident, Interface, InterfaceItem, Package, PackageName, Params, Record,
-    Resource, ResourceFunc, Result_, StandaloneFunc, Tuple, Type, TypeDef, TypeDefKind, Variant,
-    World, WorldItem,
+    Resource, ResourceFunc, Result_, StandaloneFunc, Tuple, Type, TypeDef, TypeDefKind, Union,
+    Variant, World, WorldItem,
 };
 use id_arena::Id;
 use wit_parser::PackageId;
@@ -224,6 +224,10 @@ impl<'a> Converter<'a> {
                         let output = self.convert_variant(variant);
                         TypeDefKind::Variant(output)
                     }
+                    wit_parser::TypeDefKind::Union(union) => {
+                        let output = self.convert_union(union);
+                        TypeDefKind::Union(output)
+                    }
                     wit_parser::TypeDefKind::Enum(enum_) => {
                         let output = self.convert_enum(enum_);
                         TypeDefKind::Enum(output)
@@ -329,6 +333,7 @@ impl<'a> Converter<'a> {
                         | wit_parser::TypeDefKind::Resource
                         | wit_parser::TypeDefKind::Flags(_)
                         | wit_parser::TypeDefKind::Variant(_)
+                        | wit_parser::TypeDefKind::Union(_)
                         | wit_parser::TypeDefKind::Enum(_)
                         | wit_parser::TypeDefKind::Type(_) => {
                             panic!("type doesn't have a name, and can't be inlined")
@@ -364,6 +369,14 @@ impl<'a> Converter<'a> {
                 }
                 None => output.case((case.name.clone(),)),
             }
+        }
+        output
+    }
+    fn convert_union(&self, union: &wit_parser::Union) -> Union {
+        let mut output = Union::empty();
+        for case in &union.cases {
+            let ty = self.convert_type(&case.ty);
+            output.case((case.name.clone(), ty))
         }
         output
     }

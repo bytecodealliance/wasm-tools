@@ -1,0 +1,4 @@
+(component
+  (type $f (;0;) (flags "x" "y"))
+  (type (;1;) (union (case "a" $f) (case "b" string)))
+)

@@ -552,6 +552,11 @@ impl<'a> Expander<'a> {
                     }
                 }
             }
+            ComponentDefinedType::Union(u) => {
+                for case in u.cases.iter_mut() {
+                    self.expand_component_val_ty(&mut case.ty);
+                }
+            }
             ComponentDefinedType::List(List { element: t })
             | ComponentDefinedType::FixedLengthList(FixedLengthList {
                 element: t,

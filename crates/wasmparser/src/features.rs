@@ -372,6 +372,12 @@ define_wasm_features! {
         /// <https://github.com/WebAssembly/component-model/blob/main/design/mvp/Explainer.md>.
         pub cm_accessors: CM_ACCESSORS(1 << 43) = false;
 
+        /// Support for `union` types in components.
+        ///
+        /// Corresponds to the 💍 character in
+        /// <https://github.com/WebAssembly/component-model/blob/main/design/mvp/Explainer.md>.
+        pub cm_unions: CM_UNIONS(1 << 44) = false;
+
         /// The WebAssembly [acquire-release-atomics proposal][proposal] which
         /// adds an `acqrel` memory ordering to atomic instructions and the
         /// `pause` instruction.

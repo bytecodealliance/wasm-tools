@@ -14,7 +14,7 @@ use wasmparser::{
         self as ct, AnyTypeId, ComponentAnyTypeId, ComponentCoreModuleTypeId, ComponentCoreTypeId,
         ComponentDefinedType, ComponentDefinedTypeId, ComponentEntityType, ComponentFuncTypeId,
         ComponentInstanceTypeId, ComponentTypeId, RecordType, Remap, Remapping, ResourceId,
-        SubtypeCx, TupleType, VariantType,
+        SubtypeCx, TupleType, UnionType, VariantType,
     },
     names::KebabString,
     types,
@@ -655,6 +655,7 @@ impl<'a> TypeEncoder<'a> {
             }
             ComponentDefinedType::Record(r) => self.record(state, r),
             ComponentDefinedType::Variant(v) => self.variant(state, v),
+            ComponentDefinedType::Union(u) => self.union(state, u),
             ComponentDefinedType::List { element, .. } => self.list(state, *element),
             ComponentDefinedType::Map { key, value, .. } => self.map(state, *key, *value),
             ComponentDefinedType::FixedLengthList {
@@ -707,6 +708,17 @@ impl<'a> TypeEncoder<'a> {
             .collect::<Vec<_>>();
         let index = state.cur.encodable.type_count();
         state.cur.encodable.ty().defined_type().variant(cases);
+        index
+    }
+
+    fn union(&self, state: &mut TypeState<'a>, union: &UnionType) -> u32 {
+        let cases = union
+            .cases
+            .iter()
+            .map(|(n, c)| (n.as_str(), self.component_val_type(state, c.ty)))
+            .collect::<Vec<_>>();
+        let index = state.cur.encodable.type_count();
+        state.cur.encodable.ty().defined_type().union(cases);
         index
     }
 
@@ -1292,6 +1304,11 @@ impl DependencyRegistrar<'_, '_> {
                     if let Some(ty) = case.ty {
                         self.val_type(ty);
                     }
+                }
+            }
+            ComponentDefinedType::Union(u) => {
+                for (_, case) in u.cases.iter() {
+                    self.val_type(case.ty);
                 }
             }
             ComponentDefinedType::Result { ok, err, .. } => {

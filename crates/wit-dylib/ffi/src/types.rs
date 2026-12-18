@@ -179,6 +179,17 @@ impl Wit {
         }
     }
 
+    fn raw_unions(&self) -> &'static [ffi::wit_union_t] {
+        unsafe { slice(self.ptr.unions, self.ptr.num_unions) }
+    }
+
+    pub fn union_(&self, index: usize) -> Union {
+        Union {
+            wit: *self,
+            ptr: &self.raw_unions()[index],
+        }
+    }
+
     pub fn iter_variants(&self) -> impl ExactSizeIterator<Item = Variant> + Clone + '_ {
         self.raw_variants().iter().map(|variant| Variant {
             wit: *self,
@@ -592,6 +603,7 @@ pub enum Type {
     Borrow(Resource),
     Tuple(Tuple),
     Variant(Variant),
+    Union(Union),
     Flags(Flags),
     Enum(Enum),
     Option(WitOption),
@@ -628,6 +640,7 @@ impl Type {
             ffi::WIT_TYPE_FLAGS => Self::Flags(wit.flags(index)),
             ffi::WIT_TYPE_TUPLE => Self::Tuple(wit.tuple(index)),
             ffi::WIT_TYPE_VARIANT => Self::Variant(wit.variant(index)),
+            ffi::WIT_TYPE_UNION => Self::Union(wit.union_(index)),
             ffi::WIT_TYPE_ENUM => Self::Enum(wit.enum_(index)),
             ffi::WIT_TYPE_OPTION => Self::Option(wit.option(index)),
             ffi::WIT_TYPE_RESULT => Self::Result(wit.result(index)),
@@ -854,6 +867,49 @@ impl Variant {
 impl fmt::Debug for Variant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Variant")
+            .field("interface", &self.interface())
+            .field("name", &self.name())
+            .field("cases", &self.cases().collect::<Vec<_>>())
+            .finish()
+    }
+}
+
+#[derive(Copy, Clone)]
+pub struct Union {
+    wit: Wit,
+    ptr: &'static ffi::wit_union_t,
+}
+
+impl_extra_traits!(Union);
+
+impl Union {
+    pub fn index(&self) -> usize {
+        unsafe { (&raw const *self.ptr).offset_from_unsigned(self.wit.ptr.unions) }
+    }
+
+    pub fn interface(&self) -> Option<&'static str> {
+        unsafe { opt_str(self.ptr.interface) }
+    }
+
+    pub fn name(&self) -> &'static str {
+        unsafe { to_str(self.ptr.name) }
+    }
+
+    pub fn cases(
+        &self,
+    ) -> impl ExactSizeIterator<Item = (&'static str, Type)> + DoubleEndedIterator + Clone + '_
+    {
+        unsafe {
+            slice(self.ptr.cases, self.ptr.ncases)
+                .iter()
+                .map(|case| (to_str(case.name), Type::from_raw(self.wit, case.ty)))
+        }
+    }
+}
+
+impl fmt::Debug for Union {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Union")
             .field("interface", &self.interface())
             .field("name", &self.name())
             .field("cases", &self.cases().collect::<Vec<_>>())

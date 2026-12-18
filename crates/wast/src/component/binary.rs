@@ -104,6 +104,9 @@ fn encode_defined_type(encoder: ComponentDefinedTypeEncoder, ty: &ComponentDefin
                     .map(|c| (c.name, c.ty.as_ref().map(Into::into))),
             );
         }
+        ComponentDefinedType::Union(u) => {
+            encoder.union(u.cases.iter().map(|c| (c.name, (&c.ty).into())))
+        }
         ComponentDefinedType::List(l) => {
             encoder.list(l.element.as_ref());
         }

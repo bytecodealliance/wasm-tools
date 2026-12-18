@@ -772,6 +772,12 @@ pub mod component_utils {
                         .map(|case| (case.name, case.ty.map(|t| reencoder.component_val_type(t)))),
                 );
             }
+            wasmparser::ComponentDefinedType::Union(u) => {
+                defined.union(
+                    u.iter()
+                        .map(|case| (case.name, reencoder.component_val_type(case.ty))),
+                );
+            }
             wasmparser::ComponentDefinedType::List(t) => {
                 defined.list(reencoder.component_val_type(t));
             }

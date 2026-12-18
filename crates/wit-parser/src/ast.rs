@@ -432,6 +432,9 @@ impl<'a> WorldItem<'a> {
             Some((_span, Token::Variant)) => {
                 TypeDef::parse_variant(tokens, docs, attributes).map(WorldItem::Type)
             }
+            Some((_span, Token::Union)) => {
+                TypeDef::parse_union(tokens, docs, attributes).map(WorldItem::Type)
+            }
             Some((_span, Token::Enum)) => {
                 TypeDef::parse_enum(tokens, docs, attributes).map(WorldItem::Type)
             }
@@ -808,6 +811,7 @@ enum Type<'a> {
     Record(Record<'a>),
     Flags(Flags<'a>),
     Variant(Variant<'a>),
+    Union(Union<'a>),
     Tuple(Tuple<'a>),
     Enum(Enum<'a>),
     Option(Option_<'a>),
@@ -939,6 +943,17 @@ struct Case<'a> {
     docs: Docs<'a>,
     name: Id<'a>,
     ty: Option<Type<'a>>,
+}
+
+struct Union<'a> {
+    span: Span,
+    cases: Vec<UnionCase<'a>>,
+}
+
+struct UnionCase<'a> {
+    docs: Docs<'a>,
+    name: Id<'a>,
+    ty: Type<'a>,
 }
 
 struct Enum<'a> {
@@ -1091,6 +1106,9 @@ impl<'a> InterfaceItem<'a> {
             Some((_span, Token::Variant)) => {
                 TypeDef::parse_variant(tokens, docs, attributes).map(InterfaceItem::TypeDef)
             }
+            Some((_span, Token::Union)) => {
+                TypeDef::parse_union(tokens, docs, attributes).map(InterfaceItem::TypeDef)
+            }
             Some((_span, Token::Resource)) => {
                 TypeDef::parse_resource(tokens, docs, attributes).map(InterfaceItem::TypeDef)
             }
@@ -1233,6 +1251,36 @@ impl<'a> TypeDef<'a> {
                         None
                     };
                     Ok(Case { docs, name, ty })
+                },
+            )?,
+        });
+        Ok(TypeDef {
+            docs,
+            attributes,
+            name,
+            ty,
+        })
+    }
+
+    fn parse_union(
+        tokens: &mut Tokenizer<'a>,
+        docs: Docs<'a>,
+        attributes: Vec<Attribute<'a>>,
+    ) -> ParseResult<Self> {
+        tokens.expect(Token::Union)?;
+        let name = parse_id(tokens)?;
+        let ty = Type::Union(Union {
+            span: name.span,
+            cases: parse_list(
+                tokens,
+                Token::LeftBrace,
+                Token::RightBrace,
+                |docs, tokens| {
+                    let name = parse_id(tokens)?;
+                    tokens.expect(Token::LeftParen)?;
+                    let ty = Type::parse(tokens)?;
+                    tokens.expect(Token::RightParen)?;
+                    Ok(UnionCase { docs, name, ty })
                 },
             )?,
         });
@@ -1646,6 +1694,7 @@ impl<'a> Type<'a> {
             Type::Record(r) => r.span,
             Type::Flags(f) => f.span,
             Type::Variant(v) => v.span,
+            Type::Union(u) => u.span,
             Type::Tuple(t) => t.span,
             Type::Enum(e) => e.span,
             Type::Option(o) => o.span,
