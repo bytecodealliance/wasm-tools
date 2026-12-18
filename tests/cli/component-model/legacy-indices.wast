@@ -1,4 +1,4 @@
-;; RUN: WAST_STRICT_COMPONENT_INDICES=0 wast --assert default --snapshot tests/snapshots % -f cm-async,cm-threading,shared-everything-threads,gc,cm-gc
+;; RUN: WAST_STRICT_COMPONENT_INDICES=0 wast --assert default --snapshot tests/snapshots % -f cm-async,cm-threading,shared-everything-threads,gc
 
 ;; legacy `(memory $i "name")` and `(realloc (func ...))` in canonopts of
 ;; `canon lower`
@@ -81,13 +81,4 @@
   (core instance $libc (instantiate $libc))
   (core func (canon waitable-set.wait (memory $libc "memory")))
   (core func (canon waitable-set.poll (memory $libc "memory")))
-)
-
-;; legacy `(core-type (type ...))`
-(component
-  (core type $ty (func (param externref)))
-  (import "i" (instance $i
-                        (export "r" (type $resource (sub resource)))
-                        (export "f" (func (param "x" (own $resource))))))
-  (core func (canon lower (func $i "f") gc string-encoding=utf8 (core-type (type $ty))))
 )

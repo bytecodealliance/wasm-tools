@@ -291,13 +291,10 @@ impl PtrSize {
 
 #[derive(Clone, Copy)]
 pub(crate) struct CanonicalOptions {
-    pub(crate) string_encoding: StringEncoding,
     pub(crate) memory: Option<(u32, PtrSize)>,
     pub(crate) realloc: Option<u32>,
     pub(crate) post_return: Option<u32>,
     pub(crate) concurrency: Concurrency,
-    pub(crate) core_type: Option<CoreTypeId>,
-    pub(crate) gc: bool,
 }
 
 impl CanonicalOptions {
@@ -362,18 +359,11 @@ impl CanonicalOptions {
             );
         }
 
-        if self.gc && self.core_type.is_none() {
-            bail!(
-                offset,
-                "cannot specify `gc` without also specifying a `core-type` for lowerings"
-            )
-        }
-
         Ok(self)
     }
 
     pub(crate) fn check_lift(
-        &mut self,
+        &self,
         types: &mut TypeAlloc,
         state: &ComponentState,
         core_ty_id: CoreTypeId,
@@ -421,14 +411,6 @@ impl CanonicalOptions {
             }
         }
 
-        if self.core_type.is_some() {
-            bail!(
-                offset,
-                "canonical option `core-type` is not allowed in `canon lift`"
-            )
-        }
-        self.core_type = Some(core_ty_id);
-
         Ok(self)
     }
 
@@ -442,41 +424,6 @@ impl CanonicalOptions {
             );
         }
         Ok(())
-    }
-
-    pub(crate) fn check_core_type(
-        &self,
-        types: &mut TypeAlloc,
-        actual: FuncType,
-        offset: u64,
-    ) -> Result<CoreTypeId> {
-        if let Some(declared_id) = self.core_type {
-            let declared = types[declared_id].unwrap_func();
-
-            if actual.params() != declared.params() {
-                bail!(
-                    offset,
-                    "declared core type has `{:?}` parameter types, but actual lowering has \
-                     `{:?}` parameter types",
-                    declared.params(),
-                    actual.params(),
-                );
-            }
-
-            if actual.results() != declared.results() {
-                bail!(
-                    offset,
-                    "declared core type has `{:?}` result types, but actual lowering has \
-                     `{:?}` result types",
-                    declared.results(),
-                    actual.results(),
-                );
-            }
-
-            Ok(declared_id)
-        } else {
-            types.intern_func_type(actual, offset)
-        }
     }
 }
 
@@ -1362,12 +1309,12 @@ impl ComponentState {
 
         // Lifting a function is for an export, so match the expected canonical ABI
         // export signature
-        let mut options = self.check_options(types, options, offset)?;
+        let options = self.check_options(types, options, offset)?;
         options.check_lift(types, self, core_ty_id, offset)?;
         let ty = self.function_type_at(type_index, types, offset)?;
         options.check_asyncness(ty, offset)?;
         let func_ty = ty.lower(types, self, &options, Abi::Lift, offset)?;
-        let lowered_core_ty_id = func_ty.intern(types, offset)?;
+        let lowered_core_ty_id = types.intern_func_type(func_ty, offset)?;
 
         if core_ty_id == lowered_core_ty_id {
             self.funcs
@@ -1426,7 +1373,7 @@ impl ComponentState {
         options.check_asyncness(ty, offset)?;
 
         let func_ty = ty.lower(types, self, &options, Abi::Lower, offset)?;
-        let ty_id = func_ty.intern(types, offset)?;
+        let ty_id = types.intern_func_type(func_ty, offset)?;
 
         self.core_funcs.push(ty_id);
         Ok(())
@@ -1525,7 +1472,7 @@ impl ComponentState {
         options.require_sync(offset, "task.return")?;
 
         let func_ty = func_ty.lower(types, self, &options, Abi::Lower, offset)?;
-        let ty_id = func_ty.intern(types, offset)?;
+        let ty_id = types.intern_func_type(func_ty, offset)?;
 
         self.core_funcs.push(ty_id);
         Ok(())
@@ -1710,15 +1657,12 @@ impl ComponentState {
                 offset,
             )?;
         }
-        let ty_id = options
+        options
             .require_memory_if(offset, || elem_ty.is_some())?
             .require_realloc_if(offset, || elem_ty.is_some_and(|ty| ty.contains_ptr(types)))?
-            .check_lower(offset)?
-            .check_core_type(
-                types,
-                FuncType::new([ValType::I32, ptr, ptr], [ptr]),
-                offset,
-            )?;
+            .check_lower(offset)?;
+        let ty_id =
+            types.intern_func_type(FuncType::new([ValType::I32, ptr, ptr], [ptr]), offset)?;
 
         self.core_funcs.push(ty_id);
         Ok(())
@@ -1751,14 +1695,11 @@ impl ComponentState {
                 offset,
             )?;
         }
-        let ty_id = options
+        options
             .require_memory_if(offset, || elem_ty.is_some())?
-            .check_lower(offset)?
-            .check_core_type(
-                types,
-                FuncType::new([ValType::I32, ptr, ptr], [ptr]),
-                offset,
-            )?;
+            .check_lower(offset)?;
+        let ty_id =
+            types.intern_func_type(FuncType::new([ValType::I32, ptr, ptr], [ptr]), offset)?;
 
         self.core_funcs.push(ty_id);
         Ok(())
@@ -1924,15 +1865,12 @@ impl ComponentState {
                 offset,
             )?;
         }
-        let ty_id = options
+        options
             .require_memory_if(offset, || elem_ty.is_some())?
             .require_realloc_if(offset, || elem_ty.is_some_and(|ty| ty.contains_ptr(types)))?
-            .check_lower(offset)?
-            .check_core_type(
-                types,
-                FuncType::new([ValType::I32, ptr], [ValType::I32]),
-                offset,
-            )?;
+            .check_lower(offset)?;
+        let ty_id =
+            types.intern_func_type(FuncType::new([ValType::I32, ptr], [ValType::I32]), offset)?;
 
         self.core_funcs.push(ty_id);
         Ok(())
@@ -1965,14 +1903,11 @@ impl ComponentState {
                 offset,
             )?;
         }
-        let ty_id = options
+        options
             .require_memory_if(offset, || elem_ty.is_some())?
-            .check_lower(offset)?
-            .check_core_type(
-                types,
-                FuncType::new([ValType::I32, ptr], [ValType::I32]),
-                offset,
-            )?;
+            .check_lower(offset)?;
+        let ty_id =
+            types.intern_func_type(FuncType::new([ValType::I32, ptr], [ValType::I32]), offset)?;
 
         self.core_funcs.push(ty_id);
         Ok(())
@@ -2108,11 +2043,11 @@ impl ComponentState {
 
         let options = self.check_options(types, &options, offset)?;
         let ptr = options.ptr_type();
-        let ty_id = options
+        options
             .require_memory(offset)?
             .require_sync(offset, "error-context.new")?
-            .check_lower(offset)?
-            .check_core_type(types, FuncType::new([ptr; 2], [ValType::I32]), offset)?;
+            .check_lower(offset)?;
+        let ty_id = types.intern_func_type(FuncType::new([ptr; 2], [ValType::I32]), offset)?;
 
         self.core_funcs.push(ty_id);
         Ok(())
@@ -2132,12 +2067,12 @@ impl ComponentState {
 
         let options = self.check_options(types, &options, offset)?;
         let ptr = options.ptr_type();
-        let ty_id = options
+        options
             .require_memory(offset)?
             .require_realloc(offset)?
             .require_sync(offset, "error-context.debug-message")?
-            .check_lower(offset)?
-            .check_core_type(types, FuncType::new([ValType::I32, ptr], []), offset)?;
+            .check_lower(offset)?;
+        let ty_id = types.intern_func_type(FuncType::new([ValType::I32, ptr], []), offset)?;
 
         self.core_funcs.push(ty_id);
         Ok(())
@@ -2697,8 +2632,6 @@ impl ComponentState {
                 CanonicalOption::PostReturn(_) => "post-return",
                 CanonicalOption::Async => "async",
                 CanonicalOption::Callback(_) => "callback",
-                CanonicalOption::CoreType(_) => "core-type",
-                CanonicalOption::Gc => "gc",
             }
         }
 
@@ -2708,8 +2641,6 @@ impl ComponentState {
         let mut post_return = None;
         let mut is_async = false;
         let mut callback = None;
-        let mut core_type = None;
-        let mut gc = false;
 
         for option in options {
             match option {
@@ -2798,64 +2729,8 @@ impl ComponentState {
                         }
                     }
                 }
-                CanonicalOption::CoreType(idx) => {
-                    core_type = match core_type {
-                        None => {
-                            require_feature::cm_gc(
-                                self.features,
-                                "canonical option `core type` requires the component model gc feature",
-                                offset,
-                            )?;
-                            let ty = match self.core_type_at(*idx, offset)? {
-                                ComponentCoreTypeId::Sub(ty) => ty,
-                                ComponentCoreTypeId::Module(_) => {
-                                    return Err(Error::new(
-                                        "canonical option `core type` must reference a core function \
-                                     type",
-                                        offset,
-                                    ));
-                                }
-                            };
-                            match &types[ty].composite_type.inner {
-                                CompositeInnerType::Func(_) => {}
-                                CompositeInnerType::Array(_)
-                                | CompositeInnerType::Struct(_)
-                                | CompositeInnerType::Cont(_) => {
-                                    return Err(Error::new(
-                                        "canonical option `core type` must reference a core function \
-                                     type",
-                                        offset,
-                                    ));
-                                }
-                            }
-                            Some(ty)
-                        }
-                        Some(_) => {
-                            return Err(Error::new(
-                                "canonical option `core type` is specified more than once",
-                                offset,
-                            ));
-                        }
-                    };
-                }
-                CanonicalOption::Gc => {
-                    if gc {
-                        return Err(Error::new(
-                            "canonical option `gc` is specified more than once",
-                            offset,
-                        ));
-                    }
-                    require_feature::cm_gc(
-                        self.features,
-                        "canonical option `gc` requires the `cm-gc` feature",
-                        offset,
-                    )?;
-                    gc = true;
-                }
             }
         }
-
-        let string_encoding = encoding.unwrap_or_default();
 
         let concurrency = match (is_async, callback, post_return.is_some()) {
             (false, Some(_), _) => {
@@ -2867,10 +2742,6 @@ impl ComponentState {
             (false, None, _) => Concurrency::Sync,
             (true, callback, false) => Concurrency::Async { callback },
         };
-
-        if !gc && core_type.is_some() {
-            bail!(offset, "cannot specify `core-type` without `gc`")
-        }
 
         // Validate `realloc`
         if let Some(realloc_idx) = realloc {
@@ -2894,13 +2765,10 @@ impl ComponentState {
         }
 
         Ok(CanonicalOptions {
-            string_encoding,
             memory,
             realloc,
             post_return,
             concurrency,
-            core_type,
-            gc,
         })
     }
 
