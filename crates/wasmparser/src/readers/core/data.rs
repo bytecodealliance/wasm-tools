@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, ConstExpr, Error, FromReader, Result, SectionLimited};
+use crate::{BinaryReader, ConstExpr, Error, FeatureSet, FromReader, Result, SectionLimited};
 use core::ops::Range;
 
 /// Represents a data segment in a core WebAssembly module.
@@ -44,8 +44,8 @@ pub enum DataKind<'a> {
 /// A reader for the data section of a WebAssembly module.
 pub type DataSectionReader<'a> = SectionLimited<'a, Data<'a>>;
 
-impl<'a> FromReader<'a> for Data<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Data<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let segment_start = reader.original_position();
 
         // The current handling of the flags is largely specified in the `bulk-memory` proposal,

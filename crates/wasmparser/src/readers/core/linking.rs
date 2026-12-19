@@ -1,5 +1,7 @@
 use crate::prelude::*;
-use crate::{BinaryReader, Error, FromReader, Result, SectionLimited, Subsection, Subsections};
+use crate::{
+    BinaryReader, Error, FeatureSet, FromReader, Result, SectionLimited, Subsection, Subsections,
+};
 use core::ops::Range;
 
 bitflags::bitflags! {
@@ -49,14 +51,14 @@ bitflags::bitflags! {
     }
 }
 
-impl<'a> FromReader<'a> for SymbolFlags {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for SymbolFlags {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(Self::from_bits_retain(reader.read_var_u32()?))
     }
 }
 
-impl<'a> FromReader<'a> for SegmentFlags {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for SegmentFlags {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(Self::from_bits_retain(reader.read_var_u32()?))
     }
 }
@@ -89,8 +91,8 @@ pub struct Segment<'a> {
     pub flags: SegmentFlags,
 }
 
-impl<'a> FromReader<'a> for Segment<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Segment<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let name = reader.read_unlimited_string()?;
         let alignment = reader.read_var_u32()?;
         let flags = reader.read()?;
@@ -114,8 +116,8 @@ pub struct InitFunc {
     pub symbol_index: u32,
 }
 
-impl<'a> FromReader<'a> for InitFunc {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for InitFunc {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let priority = reader.read_var_u32()?;
         let symbol_index = reader.read_var_u32()?;
         Ok(Self {
@@ -139,8 +141,8 @@ pub struct Comdat<'a> {
     pub symbols: SectionLimited<'a, ComdatSymbol>,
 }
 
-impl<'a> FromReader<'a> for Comdat<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Comdat<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let name = reader.read_unlimited_string()?;
         let flags = reader.read_var_u32()?;
         // FIXME(#188) ideally shouldn't need to skip here
@@ -154,7 +156,7 @@ impl<'a> FromReader<'a> for Comdat<'a> {
         Ok(Self {
             name,
             flags,
-            symbols: SectionLimited::new(symbols)?,
+            symbols: SectionLimited::new(symbols.erase_features())?,
         })
     }
 }
@@ -168,8 +170,8 @@ pub struct ComdatSymbol {
     pub index: u32,
 }
 
-impl<'a> FromReader<'a> for ComdatSymbol {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComdatSymbol {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let kind = reader.read()?;
         let index = reader.read_var_u32()?;
         Ok(Self { kind, index })
@@ -193,8 +195,8 @@ pub enum ComdatSymbolKind {
     Section,
 }
 
-impl<'a> FromReader<'a> for ComdatSymbolKind {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComdatSymbolKind {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let offset = reader.original_position();
         match reader.read_u8()? {
             0 => Ok(Self::Data),
@@ -276,8 +278,8 @@ pub enum SymbolInfo<'a> {
     },
 }
 
-impl<'a> FromReader<'a> for SymbolInfo<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for SymbolInfo<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let offset = reader.original_position();
         let kind = reader.read_u8()?;
         let flags: SymbolFlags = reader.read()?;
@@ -344,8 +346,8 @@ pub struct DefinedDataSymbol {
     pub size: u32,
 }
 
-impl<'a> FromReader<'a> for DefinedDataSymbol {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for DefinedDataSymbol {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let index = reader.read_var_u32()?;
         let offset = reader.read_var_u32()?;
         let size = reader.read_var_u32()?;

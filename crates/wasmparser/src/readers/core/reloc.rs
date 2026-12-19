@@ -1,4 +1,4 @@
-use crate::{BinaryReader, FromReader, Result, SectionLimited};
+use crate::{BinaryReader, FeatureSet, FromReader, Result, SectionLimited};
 use core::ops::Range;
 
 /// Reader for relocation entries within a `reloc.*` section.
@@ -198,8 +198,8 @@ back_to_enum! {
 
 }
 
-impl<'a> FromReader<'a> for RelocationType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for RelocationType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let num = reader.read_u8()?;
         num.try_into().or_else(|_| {
             Err(BinaryReader::invalid_leading_byte_error(
@@ -288,8 +288,8 @@ impl RelocationType {
     }
 }
 
-impl<'a> FromReader<'a> for RelocationEntry {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for RelocationEntry {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let ty = RelocationType::from_reader(reader)?;
         let offset = reader.read_var_u32()?;
         let index = reader.read_var_u32()?;

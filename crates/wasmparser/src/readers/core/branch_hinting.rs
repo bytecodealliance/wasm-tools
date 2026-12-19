@@ -1,4 +1,4 @@
-use crate::{BinaryReader, FromReader, Result, SectionLimited};
+use crate::{BinaryReader, FeatureSet, FromReader, Result, SectionLimited};
 
 /// A reader for the `metadata.code.branch_hint` custom section.
 pub type BranchHintSectionReader<'a> = SectionLimited<'a, BranchHintFunction<'a>>;
@@ -14,8 +14,8 @@ pub struct BranchHintFunction<'a> {
     pub hints: SectionLimited<'a, BranchHint>,
 }
 
-impl<'a> FromReader<'a> for BranchHintFunction<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for BranchHintFunction<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let func = reader.read_var_u32()?;
         // FIXME(#188) ideally wouldn't have to do skips here
         let hints = reader.skip(|reader| {
@@ -27,7 +27,7 @@ impl<'a> FromReader<'a> for BranchHintFunction<'a> {
         })?;
         Ok(BranchHintFunction {
             func,
-            hints: SectionLimited::new(hints)?,
+            hints: SectionLimited::new(hints.erase_features())?,
         })
     }
 }
@@ -42,8 +42,8 @@ pub struct BranchHint {
     pub taken: bool,
 }
 
-impl<'a> FromReader<'a> for BranchHint {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for BranchHint {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let func_offset = reader.read_var_u32()?;
         match reader.read_u8()? {
             1 => {}

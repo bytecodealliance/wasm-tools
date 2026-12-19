@@ -1,13 +1,11 @@
-#[cfg(feature = "features")]
-use crate::WasmFeatures;
 use crate::binary_reader::WASM_MAGIC_NUMBER;
 use crate::offsets;
 use crate::prelude::*;
 use crate::{
     BinaryReader, CustomSectionReader, DataSectionReader, ElementSectionReader, Error,
-    ExportSectionReader, FromReader, FunctionBody, FunctionSectionReader, GlobalSectionReader,
-    ImportSectionReader, MemorySectionReader, Result, TableSectionReader, TagSectionReader,
-    TypeSectionReader,
+    ExportSectionReader, FeatureSet, FromReader, FunctionBody, FunctionSectionReader,
+    GlobalSectionReader, ImportSectionReader, MemorySectionReader, Result, TableSectionReader,
+    TagSectionReader, TypeSectionReader, WasmFeatures,
 };
 #[cfg(feature = "component-model")]
 use crate::{
@@ -86,13 +84,12 @@ pub(crate) enum Order {
 /// will incrementally consume input. You can also use the [`Parser::parse_all`]
 /// function to parse a module or component that is entirely resident in memory.
 #[derive(Debug, Clone)]
-pub struct Parser {
+pub struct Parser<F = WasmFeatures> {
     state: State,
     offset: u64,
     max_offset: Option<u64>,
     encoding: Encoding,
-    #[cfg(feature = "features")]
-    features: WasmFeatures,
+    features: F,
     counts: ParserCounts,
     order: (Order, u64),
 }
@@ -110,7 +107,7 @@ enum State {
 /// is needed to continue parsing or a chunk of the input was parsed, indicating
 /// how much of it was parsed.
 #[derive(Debug)]
-pub enum Chunk<'a> {
+pub enum Chunk<'a, F = WasmFeatures> {
     /// This can be returned at any time and indicates that more data is needed
     /// to proceed with parsing. Zero bytes were consumed from the input to
     /// [`Parser::parse`]. The `usize` value here is a hint as to how many more
@@ -123,7 +120,7 @@ pub enum Chunk<'a> {
         /// consumed to produce `payload`.
         consumed: usize,
         /// The value that we actually parsed.
-        payload: Payload<'a>,
+        payload: Payload<'a, F>,
     },
 }
 
@@ -147,7 +144,7 @@ pub enum Chunk<'a> {
 /// original `data` passed to [`Parser::parse`] which can be further processed
 /// if necessary.
 #[non_exhaustive]
-pub enum Payload<'a> {
+pub enum Payload<'a, F = WasmFeatures> {
     /// Indicates the header of a WebAssembly module or component.
     Version {
         /// The version number found in the header.
@@ -241,7 +238,7 @@ pub enum Payload<'a> {
     /// where the function resides. Note that the function itself has not been
     /// parsed, it's only been outlined. You'll need to process the
     /// `FunctionBody` provided to test whether it parses and/or is valid.
-    CodeSectionEntry(FunctionBody<'a>),
+    CodeSectionEntry(FunctionBody<'a, F>),
 
     /// A core module section was received and the provided parser can be
     /// used to parse the nested module.
@@ -258,7 +255,7 @@ pub enum Payload<'a> {
     #[cfg(feature = "component-model")]
     ModuleSection {
         /// The parser for the nested module.
-        parser: Parser,
+        parser: Parser<F>,
         /// The range of bytes that represent the nested module in the
         /// original byte stream.
         ///
@@ -293,7 +290,7 @@ pub enum Payload<'a> {
     #[cfg(feature = "component-model")]
     ComponentSection {
         /// The parser for the nested component.
-        parser: Parser,
+        parser: Parser<F>,
         /// The range of bytes that represent the nested component in the
         /// original byte stream.
         ///
@@ -404,17 +401,11 @@ impl Parser {
     /// Reports errors and ranges relative to `offset` provided, where `offset`
     /// is some logical offset within the input stream that we're parsing.
     pub fn new(offset: u64) -> Parser {
-        Parser {
-            state: State::Header { expect: None },
-            offset,
-            max_offset: None,
-            // Assume the encoding is a module until we know otherwise
-            encoding: Encoding::Module,
-            #[cfg(feature = "features")]
-            features: WasmFeatures::all(),
-            counts: ParserCounts::default(),
-            order: (Order::default(), offset),
-        }
+        #[cfg(feature = "features")]
+        let features = WasmFeatures::all();
+        #[cfg(not(feature = "features"))]
+        let features = WasmFeatures::default();
+        Parser::new_with(offset, features)
     }
 
     /// Tests whether `bytes` looks like a core WebAssembly module.
@@ -452,6 +443,33 @@ impl Parser {
         ];
         bytes.starts_with(&HEADER)
     }
+}
+
+impl<F: FeatureSet> Parser<F> {
+    /// Creates a new parser which uses the `features` provided.
+    ///
+    /// The default set of features is [`WasmFeatures::all()`] for parsers
+    /// created by [`Parser::new`]. For more information see [`Parser::new`]
+    /// and [`BinaryReader::new_features`].
+    #[cfg(feature = "features")]
+    pub fn new_features(offset: u64, features: F) -> Self {
+        Self::new_with(offset, features)
+    }
+
+    /// Same as [`Parser::new_features`] but also available without the
+    /// `features` crate feature.
+    pub(crate) fn new_with(offset: u64, features: F) -> Self {
+        Parser {
+            state: State::Header { expect: None },
+            offset,
+            max_offset: None,
+            // Assume the encoding is a module until we know otherwise
+            encoding: Encoding::Module,
+            features,
+            counts: ParserCounts::default(),
+            order: (Order::default(), offset),
+        }
+    }
 
     /// Returns the currently active set of wasm features that this parser is
     /// using while parsing.
@@ -461,7 +479,7 @@ impl Parser {
     /// For more information see [`BinaryReader::new`].
     #[cfg(feature = "features")]
     pub fn features(&self) -> WasmFeatures {
-        self.features
+        self.features.features()
     }
 
     /// Sets the wasm features active while parsing to the `features` specified.
@@ -470,7 +488,7 @@ impl Parser {
     ///
     /// For more information see [`BinaryReader::new`].
     #[cfg(feature = "features")]
-    pub fn set_features(&mut self, features: WasmFeatures) {
+    pub fn set_features(&mut self, features: F) {
         self.features = features;
     }
 
@@ -486,15 +504,8 @@ impl Parser {
     /// # Panics
     ///
     /// Panics in the same situations as [`BinaryReader::new`].
-    pub fn binary_reader<'a>(&self, data: &'a [u8], original_offset: u64) -> BinaryReader<'a> {
-        #[cfg(feature = "features")]
-        {
-            BinaryReader::new_features(data, original_offset, self.features)
-        }
-        #[cfg(not(feature = "features"))]
-        {
-            BinaryReader::new(data, original_offset)
-        }
+    pub fn binary_reader<'a>(&self, data: &'a [u8], original_offset: u64) -> BinaryReader<'a, F> {
+        BinaryReader::new_with(data, original_offset, self.features)
     }
 
     /// Returns the original offset that this parser is currently at.
@@ -647,7 +658,7 @@ impl Parser {
     ///
     /// # parse(&b"\0asm\x01\0\0\0"[..]).unwrap();
     /// ```
-    pub fn parse<'a>(&mut self, data: &'a [u8], eof: bool) -> Result<Chunk<'a>> {
+    pub fn parse<'a>(&mut self, data: &'a [u8], eof: bool) -> Result<Chunk<'a, F>> {
         let max_offset = self.max_offset.unwrap_or(u64::MAX);
         debug_assert!(self.offset <= max_offset, "inverted offset range");
         let max_len = offsets::max_data_len(self.offset, max_offset);
@@ -709,9 +720,9 @@ impl Parser {
 
     fn parse_reader<'a>(
         &mut self,
-        reader: &mut BinaryReader<'a>,
+        reader: &mut BinaryReader<'a, F>,
         eof: bool,
-    ) -> Result<Payload<'a>> {
+    ) -> Result<Payload<'a, F>> {
         use Payload::*;
 
         match self.state {
@@ -915,7 +926,7 @@ impl Parser {
                         // additionally bump this by the consumed amount, which will land us
                         // at section_end.
                         self.offset += u64::from(len);
-                        let mut parser = Parser::new(section_start);
+                        let mut parser = Parser::new_with(section_start, self.features);
                         parser.state = State::Header {
                             expect: Some(if id == COMPONENT_MODULE_SECTION {
                                 Encoding::Module
@@ -923,10 +934,6 @@ impl Parser {
                                 Encoding::Component
                             }),
                         };
-                        #[cfg(feature = "features")]
-                        {
-                            parser.features = self.features;
-                        }
                         parser.max_offset = Some(section_end);
 
                         Ok(match id {
@@ -1146,7 +1153,7 @@ impl Parser {
     ///
     /// # parse(&b"\0asm\x01\0\0\0"[..]).unwrap();
     /// ```
-    pub fn parse_all(self, mut data: &[u8]) -> impl Iterator<Item = Result<Payload<'_>>> {
+    pub fn parse_all(self, mut data: &[u8]) -> impl Iterator<Item = Result<Payload<'_, F>>> {
         let mut stack = Vec::new();
         let mut cur = self;
         let mut done = false;
@@ -1286,12 +1293,12 @@ impl Parser {
 ///
 /// Requires that `len` bytes are resident in `reader` and uses `ctor`/`variant`
 /// to construct the section to return.
-fn section<'a, T>(
-    reader: &mut BinaryReader<'a>,
+fn section<'a, T, F: FeatureSet>(
+    reader: &mut BinaryReader<'a, F>,
     len: u32,
     ctor: fn(BinaryReader<'a>) -> Result<T>,
-    variant: fn(T) -> Payload<'a>,
-) -> Result<Payload<'a>> {
+    variant: fn(T) -> Payload<'a, F>,
+) -> Result<Payload<'a, F>> {
     let reader = reader.skip(|r| {
         r.read_bytes(len as usize)?;
         Ok(())
@@ -1299,18 +1306,18 @@ fn section<'a, T>(
     // clear the hint for "need this many more bytes" here because we already
     // read all the bytes, so it's not possible to read more bytes if this
     // fails.
-    let reader = ctor(reader).map_err(Error::without_needed_hint)?;
+    let reader = ctor(reader.erase_features()).map_err(Error::without_needed_hint)?;
     Ok(variant(reader))
 }
 
 /// Reads a section that is represented by a single uleb-encoded `u32`.
-fn single_item<'a, T>(
-    reader: &mut BinaryReader<'a>,
+fn single_item<'a, T, F: FeatureSet>(
+    reader: &mut BinaryReader<'a, F>,
     section_end: u64,
     desc: &str,
 ) -> Result<(T, Range<u64>)>
 where
-    T: FromReader<'a>,
+    T: FromReader<'a, F>,
 {
     let range = reader.original_position()..section_end;
     let mut content = reader.skip(|r| {
@@ -1336,10 +1343,10 @@ where
 /// This will update `*len` with the number of bytes consumed, and it will cause
 /// a failure to be returned instead of the number of bytes consumed exceeds
 /// what `*len` currently is.
-fn delimited<'a, T>(
-    reader: &mut BinaryReader<'a>,
+fn delimited<'a, T, F: FeatureSet>(
+    reader: &mut BinaryReader<'a, F>,
     len: &mut u32,
-    f: impl FnOnce(&mut BinaryReader<'a>) -> Result<T>,
+    f: impl FnOnce(&mut BinaryReader<'a, F>) -> Result<T>,
 ) -> Result<T> {
     let start = reader.original_position();
     let ret = f(reader)?;
@@ -1360,7 +1367,7 @@ impl Default for Parser {
     }
 }
 
-impl Payload<'_> {
+impl<F> Payload<'_, F> {
     /// If this `Payload` represents a section in the original wasm module then
     /// the section's id and range within the original wasm binary are returned.
     ///
@@ -1436,7 +1443,7 @@ impl Payload<'_> {
     }
 }
 
-impl fmt::Debug for Payload<'_> {
+impl<F> fmt::Debug for Payload<'_, F> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         use Payload::*;
         match self {

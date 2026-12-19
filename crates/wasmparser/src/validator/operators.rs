@@ -26,10 +26,10 @@
 use crate::VisitSimdOperator;
 use crate::features::require_feature;
 use crate::{
-    AbstractHeapType, BlockType, BrTable, Catch, ContType, Error, FieldType, FrameKind, FrameStack,
-    FuncType, GlobalType, Handle, HeapType, Ieee32, Ieee64, MemArg, MemArgTarget, ModuleArity,
-    PackedIndex, RefType, Result, ResumeTable, StorageType, StructType, SubType, TableType,
-    TryTable, UnpackedIndex, ValType, VisitOperator, WasmFeatures, WasmModuleResources,
+    AbstractHeapType, BlockType, BrTable, Catch, ContType, Error, FeatureSet, FieldType, FrameKind,
+    FrameStack, FuncType, GlobalType, Handle, HeapType, Ieee32, Ieee64, MemArg, MemArgTarget,
+    ModuleArity, PackedIndex, RefType, Result, ResumeTable, StorageType, StructType, SubType,
+    TableType, TryTable, UnpackedIndex, ValType, VisitOperator, WasmModuleResources,
     limits::MAX_WASM_FUNCTION_LOCALS, types::CoreTypeId,
 };
 use crate::{CompositeInnerType, Ordering, prelude::*};
@@ -54,14 +54,14 @@ struct MemAddr<'a> {
     memarg: &'a MemArg,
 }
 
-#[derive(Clone, PartialEq)]
-pub(crate) struct OperatorValidator {
+#[derive(Clone)]
+pub(crate) struct OperatorValidator<F> {
     pub(super) locals: Locals,
     local_inits: LocalInits,
 
     // This is a list of flags for wasm features which are used to gate various
     // instructions.
-    pub(crate) features: WasmFeatures,
+    pub(crate) features: F,
 
     // Temporary storage used during `match_stack_operands`
     popped_types_tmp: Vec<MaybeType>,
@@ -82,6 +82,37 @@ pub(crate) struct OperatorValidator {
     /// of discarded info that can restore the OperatorValidator to its
     /// pre-operator state if necessary.
     transaction: Transaction,
+}
+
+// Compares the features `F` provides, so that `F` need not be `PartialEq`.
+impl<F: FeatureSet> PartialEq for OperatorValidator<F> {
+    fn eq(&self, other: &Self) -> bool {
+        let OperatorValidator {
+            locals,
+            local_inits,
+            features,
+            popped_types_tmp,
+            control,
+            operands,
+            shared,
+            #[cfg(debug_assertions)]
+            pop_push_count,
+            transaction,
+        } = self;
+        #[cfg(debug_assertions)]
+        let pop_push_count_eq = *pop_push_count == other.pop_push_count;
+        #[cfg(not(debug_assertions))]
+        let pop_push_count_eq = true;
+        *locals == other.locals
+            && *local_inits == other.local_inits
+            && features.features() == other.features.features()
+            && *popped_types_tmp == other.popped_types_tmp
+            && *control == other.control
+            && *operands == other.operands
+            && *shared == other.shared
+            && pop_push_count_eq
+            && *transaction == other.transaction
+    }
 }
 
 /// Captures the initialization of non-defaultable locals.
@@ -236,9 +267,9 @@ pub struct Frame {
     pub init_height: usize,
 }
 
-struct OperatorValidatorTemp<'validator, 'resources, T> {
+struct OperatorValidatorTemp<'validator, 'resources, T, F> {
     offset: u64,
-    inner: &'validator mut OperatorValidator,
+    inner: &'validator mut OperatorValidator<F>,
     resources: &'resources T,
 }
 
@@ -347,8 +378,8 @@ impl MaybeType<RefType> {
     }
 }
 
-impl OperatorValidator {
-    fn new(features: &WasmFeatures, allocs: OperatorValidatorAllocations) -> Self {
+impl<F: FeatureSet> OperatorValidator<F> {
+    fn new(features: F, allocs: OperatorValidatorAllocations) -> Self {
         let OperatorValidatorAllocations {
             popped_types_tmp,
             control,
@@ -371,7 +402,7 @@ impl OperatorValidator {
                 uncached: locals_uncached,
             },
             local_inits,
-            features: *features,
+            features,
             popped_types_tmp,
             operands,
             control,
@@ -390,7 +421,7 @@ impl OperatorValidator {
     pub fn new_func<T>(
         ty: u32,
         offset: u64,
-        features: &WasmFeatures,
+        features: F,
         resources: &T,
         allocs: OperatorValidatorAllocations,
     ) -> Result<Self>
@@ -436,11 +467,7 @@ impl OperatorValidator {
     /// Creates a new operator validator which will be used to validate an
     /// `init_expr` constant expression which should result in the `ty`
     /// specified.
-    pub fn new_const_expr(
-        features: &WasmFeatures,
-        ty: ValType,
-        allocs: OperatorValidatorAllocations,
-    ) -> Self {
+    pub fn new_const_expr(features: F, ty: ValType, allocs: OperatorValidatorAllocations) -> Self {
         let mut ret = OperatorValidator::new(features, allocs);
         ret.control.push(Frame {
             kind: FrameKind::Block,
@@ -464,7 +491,7 @@ impl OperatorValidator {
         // never validated, but V8 and SpiderMonkey both validate it, and this
         // matches them. See WebAssembly/spec#2258 for some more discussion, but
         // in general it seems good to validate bytes present...
-        resources.check_value_type(&mut ty, &self.features, offset)?;
+        resources.check_value_type(&mut ty, &self.features.features(), offset)?;
         if self.shared {
             if let ValType::Ref(r) = ty {
                 if !resources.is_shared(r) {
@@ -666,22 +693,23 @@ impl OperatorValidator {
     }
 }
 
-impl<R> Deref for OperatorValidatorTemp<'_, '_, R> {
-    type Target = OperatorValidator;
-    fn deref(&self) -> &OperatorValidator {
+impl<R, F> Deref for OperatorValidatorTemp<'_, '_, R, F> {
+    type Target = OperatorValidator<F>;
+    fn deref(&self) -> &OperatorValidator<F> {
         self.inner
     }
 }
 
-impl<R> DerefMut for OperatorValidatorTemp<'_, '_, R> {
-    fn deref_mut(&mut self) -> &mut OperatorValidator {
+impl<R, F> DerefMut for OperatorValidatorTemp<'_, '_, R, F> {
+    fn deref_mut(&mut self) -> &mut OperatorValidator<F> {
         self.inner
     }
 }
 
-impl<'resources, R> OperatorValidatorTemp<'_, 'resources, R>
+impl<'resources, R, F> OperatorValidatorTemp<'_, 'resources, R, F>
 where
     R: WasmModuleResources,
+    F: FeatureSet,
 {
     /// Pushes a type onto the operand stack.
     ///
@@ -765,7 +793,7 @@ where
     }
 
     fn push_exact_ref_if_available(&mut self, nullable: bool, type_index: u32) -> Result<()> {
-        if self.features.custom_descriptors() {
+        if self.features.features().custom_descriptors() {
             self.push_exact_ref(nullable, type_index)
         } else {
             self.push_concrete_ref(nullable, type_index)
@@ -1199,7 +1227,7 @@ where
             MemArgTarget::Memory(memory_index) => self.check_memory_index(memory_index)?,
             MemArgTarget::Array(type_index) => {
                 require_feature::multibyte_array_access(
-                    self.features,
+                    self.features.features(),
                     "multibyte array access support is not enabled",
                     self.offset,
                 )?;
@@ -1242,7 +1270,7 @@ where
 
     fn check_floats_enabled(&self) -> Result<()> {
         require_feature::floats(
-            self.features,
+            self.features.features(),
             "floating-point instruction disallowed",
             self.offset,
         )?;
@@ -1269,12 +1297,13 @@ where
     fn check_block_type(&self, ty: &mut BlockType) -> Result<()> {
         match ty {
             BlockType::Empty => Ok(()),
-            BlockType::Type(t) => self
-                .resources
-                .check_value_type(t, &self.features, self.offset),
+            BlockType::Type(t) => {
+                self.resources
+                    .check_value_type(t, &self.features.features(), self.offset)
+            }
             BlockType::FuncType(idx) => {
                 require_feature::multi_value(
-                    self.features,
+                    self.features.features(),
                     "blocks, loops, and ifs may only produce a resulttype \
                      when multi-value is not enabled",
                     self.offset,
@@ -1530,7 +1559,7 @@ where
     /// Validates that `ty` is valid in this module under the enabled
     /// features, and canonicalizes it.
     fn check_ref_type(&self, ty: &mut RefType) -> Result<()> {
-        self.features.check_ref_type(*ty, self.offset)?;
+        self.features.features().check_ref_type(*ty, self.offset)?;
         self.resources.check_ref_type(ty, self.offset)
     }
 
@@ -1573,7 +1602,7 @@ where
     ) -> Result<()> {
         self.check_cast_to_allowed(to_ref_type.heap_type())?;
 
-        if self.features.custom_descriptors() {
+        if self.features.features().custom_descriptors() {
             // The constraint C |- rt_2 <: rt_1 on branching cast instructions
             // before the custom descriptors proposal is relaxed to the constraint
             // that rt_1 and rt_2 share some arbitrary valid supertype rt', i.e.
@@ -2131,8 +2160,8 @@ pub fn ty_to_str(ty: ValType) -> &'static str {
 /// crate's macro matches the one that's validated here. Each instruction's
 /// visit method validates the specified proposal is enabled and then delegates
 /// to `OperatorValidatorTemp` to perform the actual opcode validation.
-struct WasmProposalValidator<'validator, 'resources, T>(
-    OperatorValidatorTemp<'validator, 'resources, T>,
+struct WasmProposalValidator<'validator, 'resources, T, F>(
+    OperatorValidatorTemp<'validator, 'resources, T, F>,
 );
 
 #[cfg_attr(not(feature = "simd"), allow(unused_macro_rules))]
@@ -2156,7 +2185,7 @@ macro_rules! validate_proposal {
 
     (validate $self:ident $proposal:ident / $op:ident) => {
         require_feature::$proposal(
-            $self.0.features,
+            $self.0.features.features(),
             concat!(validate_proposal!(desc $proposal), " support is not enabled"),
             $self.0.offset,
         )?
@@ -2182,9 +2211,10 @@ macro_rules! validate_proposal {
     (desc custom_descriptors) => ("custom descriptors operations");
 }
 
-impl<'a, T> VisitOperator<'a> for WasmProposalValidator<'_, '_, T>
+impl<'a, T, F> VisitOperator<'a> for WasmProposalValidator<'_, '_, T, F>
 where
     T: WasmModuleResources,
+    F: FeatureSet,
 {
     type Output = Result<()>;
 
@@ -2197,9 +2227,10 @@ where
 }
 
 #[cfg(feature = "simd")]
-impl<'a, T> VisitSimdOperator<'a> for WasmProposalValidator<'_, '_, T>
+impl<'a, T, F> VisitSimdOperator<'a> for WasmProposalValidator<'_, '_, T, F>
 where
     T: WasmModuleResources,
+    F: FeatureSet,
 {
     crate::for_each_visit_simd_operator!(validate_proposal);
 }
@@ -2219,9 +2250,10 @@ fn debug_assert_type_indices_are_ids(ty: ValType) {
     }
 }
 
-impl<'a, T> VisitOperator<'a> for OperatorValidatorTemp<'_, '_, T>
+impl<'a, T, F> VisitOperator<'a> for OperatorValidatorTemp<'_, '_, T, F>
 where
     T: WasmModuleResources,
+    F: FeatureSet,
 {
     type Output = Result<()>;
 
@@ -2497,7 +2529,7 @@ where
     }
     fn visit_typed_select(&mut self, mut ty: ValType) -> Self::Output {
         self.resources
-            .check_value_type(&mut ty, &self.features, self.offset)?;
+            .check_value_type(&mut ty, &self.features.features(), self.offset)?;
         self.pop_operand(Some(ValType::I32))?;
         self.pop_operand(Some(ty))?;
         self.pop_operand(Some(ty))?;
@@ -3415,7 +3447,7 @@ where
             Ordering::SeqCst => {}
             Ordering::AcqRel => {
                 require_feature::acquire_release_atomics(
-                    self.features,
+                    self.features.features(),
                     "acquire-release atomics are not enabled",
                     self.offset,
                 )?;
@@ -3428,7 +3460,7 @@ where
     }
     fn visit_ref_null(&mut self, mut heap_type: HeapType) -> Self::Output {
         if let Some(ty) = RefType::new(true, heap_type) {
-            self.features.check_ref_type(ty, self.offset)?;
+            self.features.features().check_ref_type(ty, self.offset)?;
         }
         self.resources
             .check_heap_type(&mut heap_type, self.offset)?;
@@ -3484,7 +3516,7 @@ where
         }
 
         let index = UnpackedIndex::Id(type_id);
-        let hty = if self.features.custom_descriptors()
+        let hty = if self.features.features().custom_descriptors()
             && self.resources.has_function_exact_type(function_index)
         {
             HeapType::Exact(index)
@@ -3532,7 +3564,7 @@ where
     }
     fn visit_memory_copy(&mut self, dst: u32, src: u32) -> Self::Output {
         require_feature::bulk_memory_opt(
-            self.features,
+            self.features.features(),
             "bulk memory support is not enabled",
             self.offset,
         )?;
@@ -3554,7 +3586,7 @@ where
     }
     fn visit_memory_fill(&mut self, mem: u32) -> Self::Output {
         require_feature::bulk_memory_opt(
-            self.features,
+            self.features.features(),
             "bulk memory support is not enabled",
             self.offset,
         )?;
@@ -4427,23 +4459,29 @@ where
         Ok(())
     }
     fn visit_ref_i31(&mut self) -> Self::Output {
-        self.features.check_ref_type(RefType::I31, self.offset)?;
+        self.features
+            .features()
+            .check_ref_type(RefType::I31, self.offset)?;
         self.pop_operand(Some(ValType::I32))?;
         self.push_operand(ValType::Ref(RefType::I31))
     }
     fn visit_ref_i31_shared(&mut self) -> Self::Output {
         let ty = RefType::I31.shared().expect("i31 is abstract");
-        self.features.check_ref_type(ty, self.offset)?;
+        self.features.features().check_ref_type(ty, self.offset)?;
         self.pop_operand(Some(ValType::I32))?;
         self.push_operand(ValType::Ref(ty))
     }
     fn visit_i31_get_s(&mut self) -> Self::Output {
-        self.features.check_ref_type(RefType::I31, self.offset)?;
+        self.features
+            .features()
+            .check_ref_type(RefType::I31, self.offset)?;
         self.pop_maybe_shared_ref(AbstractHeapType::I31)?;
         self.push_operand(ValType::I32)
     }
     fn visit_i31_get_u(&mut self) -> Self::Output {
-        self.features.check_ref_type(RefType::I31, self.offset)?;
+        self.features
+            .features()
+            .check_ref_type(RefType::I31, self.offset)?;
         self.pop_maybe_shared_ref(AbstractHeapType::I31)?;
         self.push_operand(ValType::I32)
     }
@@ -4873,9 +4911,10 @@ impl Locals {
     }
 }
 
-impl<R> ModuleArity for WasmProposalValidator<'_, '_, R>
+impl<R, F> ModuleArity for WasmProposalValidator<'_, '_, R, F>
 where
     R: WasmModuleResources,
+    F: FeatureSet,
 {
     fn tag_type_arity(&self, at: u32) -> Option<(u32, u32)> {
         let ty = self
@@ -4912,9 +4951,10 @@ where
     }
 }
 
-impl<R> FrameStack for WasmProposalValidator<'_, '_, R>
+impl<R, F> FrameStack for WasmProposalValidator<'_, '_, R, F>
 where
     R: WasmModuleResources,
+    F: FeatureSet,
 {
     fn current_frame(&self) -> Option<FrameKind> {
         Some(self.0.control.last()?.kind)

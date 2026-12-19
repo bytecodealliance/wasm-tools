@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, ConstExpr, FromReader, GlobalType, Result, SectionLimited};
+use crate::{BinaryReader, ConstExpr, FeatureSet, FromReader, GlobalType, Result, SectionLimited};
 
 /// Represents a core WebAssembly global.
 #[derive(Debug, Clone)]
@@ -27,16 +27,16 @@ pub struct Global<'a> {
 /// A reader for the global section of a WebAssembly module.
 pub type GlobalSectionReader<'a> = SectionLimited<'a, Global<'a>>;
 
-impl<'a> FromReader<'a> for Global<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Global<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let ty = reader.read()?;
         let init_expr = reader.read()?;
         Ok(Global { ty, init_expr })
     }
 }
 
-impl<'a> FromReader<'a> for GlobalType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for GlobalType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let content_type = reader.read()?;
         let flags = reader.read_u8()?;
         if flags > 0b11 {

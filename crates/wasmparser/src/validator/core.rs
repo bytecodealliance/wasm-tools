@@ -14,10 +14,10 @@ use super::{
 use crate::VisitSimdOperator;
 use crate::{CompositeInnerType, prelude::*};
 use crate::{
-    ConstExpr, Data, DataKind, Element, ElementKind, Error, ExternalKind, FrameKind, FrameStack,
-    FuncType, Global, GlobalType, HeapType, MemoryType, RecGroup, RefType, Result, SubType, Table,
-    TableInit, TableType, TagType, TypeRef, UnpackedIndex, ValType, VisitOperator, WasmFeatures,
-    WasmModuleResources, limits::*, require_feature,
+    ConstExpr, Data, DataKind, Element, ElementKind, Error, ExternalKind, FeatureSet, FrameKind,
+    FrameStack, FuncType, Global, GlobalType, HeapType, MemoryType, RecGroup, RefType, Result,
+    SubType, Table, TableInit, TableType, TagType, TypeRef, UnpackedIndex, ValType, VisitOperator,
+    WasmFeatures, WasmModuleResources, limits::*, require_feature,
 };
 use alloc::sync::Arc;
 use core::mem;
@@ -58,16 +58,29 @@ impl ModuleState {
         ((*index - 1) as u32, ty)
     }
 
-    pub fn add_global(&mut self, mut global: Global, types: &TypeList, offset: u64) -> Result<()> {
+    pub fn add_global<F: FeatureSet>(
+        &mut self,
+        features: F,
+        mut global: Global,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<()> {
         self.module
-            .check_global_type(&mut global.ty, types, offset)?;
-        self.check_const_expr(&global.init_expr, global.ty.content_type, types)?;
+            .check_global_type(features, &mut global.ty, types, offset)?;
+        self.check_const_expr(features, &global.init_expr, global.ty.content_type, types)?;
         self.module.assert_mut().globals.push(global.ty);
         Ok(())
     }
 
-    pub fn add_table(&mut self, mut table: Table<'_>, types: &TypeList, offset: u64) -> Result<()> {
-        self.module.check_table_type(&mut table.ty, types, offset)?;
+    pub fn add_table<F: FeatureSet>(
+        &mut self,
+        features: F,
+        mut table: Table<'_>,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<()> {
+        self.module
+            .check_table_type(features, &mut table.ty, types, offset)?;
 
         match &table.init {
             TableInit::RefNull => {
@@ -77,23 +90,29 @@ impl ModuleState {
             }
             TableInit::Expr(expr) => {
                 require_feature::function_references(
-                    self.module.features,
+                    features.features(),
                     "tables with expression initializers require \
                      the function-references proposal",
                     offset,
                 )?;
-                self.check_const_expr(expr, table.ty.element_type.into(), types)?;
+                self.check_const_expr(features, expr, table.ty.element_type.into(), types)?;
             }
         }
         self.module.assert_mut().tables.push(table.ty);
         Ok(())
     }
 
-    pub fn add_data_segment(&mut self, data: Data, types: &TypeList, offset: u64) -> Result<()> {
+    pub fn add_data_segment<F: FeatureSet>(
+        &mut self,
+        features: F,
+        data: Data,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<()> {
         match data.kind {
             DataKind::Passive => {
                 require_feature::bulk_memory(
-                    self.module.features,
+                    features.features(),
                     "passive data segments require the bulk-memory proposal",
                     offset,
                 )?;
@@ -104,13 +123,14 @@ impl ModuleState {
                 offset_expr,
             } => {
                 let ty = self.module.memory_at(memory_index, offset)?.index_type();
-                self.check_const_expr(&offset_expr, ty, types)
+                self.check_const_expr(features, &offset_expr, ty, types)
             }
         }
     }
 
-    pub fn add_element_segment(
+    pub fn add_element_segment<F: FeatureSet>(
         &mut self,
+        features: F,
         mut e: Element,
         types: &TypeList,
         offset: u64,
@@ -120,7 +140,7 @@ impl ModuleState {
         let element_ty = match &mut e.items {
             crate::ElementItems::Functions(_) => RefType::FUNC,
             crate::ElementItems::Expressions(ty, _) => {
-                self.module.check_ref_type(ty, offset)?;
+                self.module.check_ref_type(features, ty, offset)?;
                 *ty
             }
         };
@@ -142,11 +162,11 @@ impl ModuleState {
                     ));
                 }
 
-                self.check_const_expr(&offset_expr, table.index_type(), types)?;
+                self.check_const_expr(features, &offset_expr, table.index_type(), types)?;
             }
             ElementKind::Passive | ElementKind::Declared => {
                 require_feature::bulk_memory(
-                    self.module.features,
+                    features.features(),
                     "bulk memory must be enabled",
                     offset,
                 )?;
@@ -173,7 +193,7 @@ impl ModuleState {
             crate::ElementItems::Expressions(ty, reader) => {
                 validate_count(reader.count())?;
                 for expr in reader {
-                    self.check_const_expr(&expr?, ValType::Ref(ty), types)?;
+                    self.check_const_expr(features, &expr?, ValType::Ref(ty), types)?;
                 }
             }
         }
@@ -181,8 +201,9 @@ impl ModuleState {
         Ok(())
     }
 
-    fn check_const_expr(
+    fn check_const_expr<F: FeatureSet>(
         &mut self,
+        features: F,
         expr: &ConstExpr<'_>,
         expected_ty: ValType,
         types: &TypeList,
@@ -191,7 +212,7 @@ impl ModuleState {
             offset: 0,
             uninserted_funcref: false,
             ops: OperatorValidator::new_const_expr(
-                &self.module.features,
+                features,
                 expected_ty,
                 mem::take(&mut self.const_expr_allocs),
             ),
@@ -214,21 +235,21 @@ impl ModuleState {
 
         return Ok(());
 
-        struct VisitConstOperator<'a> {
+        struct VisitConstOperator<'a, F> {
             offset: u64,
             uninserted_funcref: bool,
-            ops: OperatorValidator,
+            ops: OperatorValidator<F>,
             resources: OperatorValidatorResources<'a>,
         }
 
-        impl VisitConstOperator<'_> {
+        impl<F: FeatureSet> VisitConstOperator<'_, F> {
             fn validator(&mut self) -> impl VisitOperator<'_, Output = Result<()>> {
                 self.ops.with_resources(&self.resources, self.offset)
             }
 
             fn validate_extended_const(&mut self, op: &str) -> Result<()> {
                 require_feature::extended_const(
-                    self.ops.features,
+                    self.ops.features.features(),
                     format_args!("constant expression required: non-constant operator: {op}"),
                     self.offset,
                 )
@@ -236,7 +257,7 @@ impl ModuleState {
 
             fn validate_gc(&mut self, op: &str) -> Result<()> {
                 require_feature::gc(
-                    self.ops.features,
+                    self.ops.features.features(),
                     format_args!("constant expression required: non-constant operator: {op}"),
                     self.offset,
                 )
@@ -244,7 +265,7 @@ impl ModuleState {
 
             fn validate_shared_everything_threads(&mut self, op: &str) -> Result<()> {
                 require_feature::shared_everything_threads(
-                    self.ops.features,
+                    self.ops.features.features(),
                     format_args!("constant expression required: non-constant operator: {op}"),
                     self.offset,
                 )
@@ -256,7 +277,7 @@ impl ModuleState {
 
                 if index >= module.num_imported_globals {
                     require_feature::gc(
-                        self.ops.features,
+                        self.ops.features.features(),
                         "constant expression required: global.get of locally defined global",
                         self.offset,
                     )?;
@@ -433,7 +454,7 @@ impl ModuleState {
             }}
         }
 
-        impl<'a> VisitOperator<'a> for VisitConstOperator<'a> {
+        impl<'a, F: FeatureSet> VisitOperator<'a> for VisitConstOperator<'a, F> {
             type Output = Result<()>;
 
             #[cfg(feature = "simd")]
@@ -447,11 +468,11 @@ impl ModuleState {
         }
 
         #[cfg(feature = "simd")]
-        impl<'a> VisitSimdOperator<'a> for VisitConstOperator<'a> {
+        impl<'a, F: FeatureSet> VisitSimdOperator<'a> for VisitConstOperator<'a, F> {
             crate::for_each_visit_simd_operator!(define_visit_operator);
         }
 
-        impl<'a> FrameStack for VisitConstOperator<'a> {
+        impl<'a, F: FeatureSet> FrameStack for VisitConstOperator<'a, F> {
             fn current_frame(&self) -> Option<FrameKind> {
                 Some(self.ops.get_frame(0)?.kind)
             }
@@ -482,6 +503,8 @@ pub(crate) struct Module {
     pub type_size: u32,
     num_imported_globals: u32,
     num_imported_functions: u32,
+    // Only used by `exported_function_type`, which also serves queries made
+    // after validation. Validation checks take their features as an argument.
     features: WasmFeatures,
 }
 
@@ -527,8 +550,9 @@ impl Module {
         )
     }
 
-    pub(crate) fn add_types(
+    pub(crate) fn add_types<F: FeatureSet>(
         &mut self,
+        features: F,
         rec_group: RecGroup,
         types: &mut TypeAlloc,
         offset: u64,
@@ -543,16 +567,17 @@ impl Module {
                 offset,
             )?;
         }
-        self.canonicalize_and_intern_rec_group(types, rec_group, offset)
+        self.canonicalize_and_intern_rec_group(features, types, rec_group, offset)
     }
 
-    pub fn add_import(
+    pub fn add_import<F: FeatureSet>(
         &mut self,
+        features: F,
         mut import: crate::Import,
         types: &TypeList,
         offset: u64,
     ) -> Result<()> {
-        let entity = self.check_type_ref(&mut import.ty, types, offset)?;
+        let entity = self.check_type_ref(features, &mut import.ty, types, offset)?;
 
         let (len, max, desc) = match import.ty {
             TypeRef::Func(type_index) => {
@@ -569,11 +594,11 @@ impl Module {
             }
             TypeRef::Table(ty) => {
                 self.tables.push(ty);
-                (self.tables.len(), self.max_tables(), "tables")
+                (self.tables.len(), self.max_tables(features), "tables")
             }
             TypeRef::Memory(ty) => {
                 self.memories.push(ty);
-                (self.memories.len(), self.max_memories(), "memories")
+                (self.memories.len(), self.max_memories(features), "memories")
             }
             TypeRef::Tag(ty) => {
                 self.tags.push(self.types[ty.func_type_idx as usize]);
@@ -582,7 +607,7 @@ impl Module {
             TypeRef::Global(ty) => {
                 if ty.mutable {
                     require_feature::mutable_global(
-                        self.features,
+                        features.features(),
                         "mutable global support is not enabled",
                         offset,
                     )?;
@@ -605,8 +630,9 @@ impl Module {
         Ok(())
     }
 
-    pub fn add_export(
+    pub fn add_export<F: FeatureSet>(
         &mut self,
+        features: F,
         name: &str,
         ty: EntityType,
         offset: u64,
@@ -616,7 +642,7 @@ impl Module {
         if let EntityType::Global(global_type) = ty {
             if global_type.mutable {
                 require_feature::mutable_global(
-                    self.features,
+                    features.features(),
                     "mutable global support is not enabled",
                     offset,
                 )?;
@@ -644,14 +670,25 @@ impl Module {
         Ok(())
     }
 
-    pub fn add_memory(&mut self, ty: MemoryType, offset: u64) -> Result<()> {
-        self.check_memory_type(&ty, offset)?;
+    pub fn add_memory<F: FeatureSet>(
+        &mut self,
+        features: F,
+        ty: MemoryType,
+        offset: u64,
+    ) -> Result<()> {
+        self.check_memory_type(features, &ty, offset)?;
         self.memories.push(ty);
         Ok(())
     }
 
-    pub fn add_tag(&mut self, ty: TagType, types: &TypeList, offset: u64) -> Result<()> {
-        self.check_tag_type(&ty, types, offset)?;
+    pub fn add_tag<F: FeatureSet>(
+        &mut self,
+        features: F,
+        ty: TagType,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<()> {
+        self.check_tag_type(features, &ty, types, offset)?;
         self.tags.push(self.types[ty.func_type_idx as usize]);
         Ok(())
     }
@@ -677,8 +714,9 @@ impl Module {
         }
     }
 
-    pub fn check_type_ref(
+    pub fn check_type_ref<F: FeatureSet>(
         &self,
+        features: F,
         type_ref: &mut TypeRef,
         types: &TypeList,
         offset: u64,
@@ -690,7 +728,7 @@ impl Module {
             }
             TypeRef::FuncExact(type_index) => {
                 require_feature::custom_descriptors(
-                    self.features,
+                    features.features(),
                     "custom descriptors required for exact function imports",
                     offset,
                 )?;
@@ -698,42 +736,48 @@ impl Module {
                 EntityType::FuncExact(self.types[*type_index as usize])
             }
             TypeRef::Table(t) => {
-                self.check_table_type(t, types, offset)?;
+                self.check_table_type(features, t, types, offset)?;
                 EntityType::Table(*t)
             }
             TypeRef::Memory(t) => {
-                self.check_memory_type(t, offset)?;
+                self.check_memory_type(features, t, offset)?;
                 EntityType::Memory(*t)
             }
             TypeRef::Tag(t) => {
-                self.check_tag_type(t, types, offset)?;
+                self.check_tag_type(features, t, types, offset)?;
                 EntityType::Tag(self.types[t.func_type_idx as usize])
             }
             TypeRef::Global(t) => {
-                self.check_global_type(t, types, offset)?;
+                self.check_global_type(features, t, types, offset)?;
                 EntityType::Global(*t)
             }
         })
     }
 
-    fn check_table_type(&self, ty: &mut TableType, types: &TypeList, offset: u64) -> Result<()> {
+    fn check_table_type<F: FeatureSet>(
+        &self,
+        features: F,
+        ty: &mut TableType,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<()> {
         // The `funcref` value type is allowed all the way back to the MVP, so
         // don't check it here.
         if ty.element_type != RefType::FUNCREF {
-            self.check_ref_type(&mut ty.element_type, offset)?
+            self.check_ref_type(features, &mut ty.element_type, offset)?
         }
 
         self.check_limits(ty.initial, ty.maximum, offset)?;
         if ty.table64 {
             require_feature::memory64(
-                *self.features(),
+                features.features(),
                 "memory64 must be enabled for 64-bit tables",
                 offset,
             )?;
         }
         if ty.shared {
             require_feature::shared_everything_threads(
-                *self.features(),
+                features.features(),
                 "shared tables require the shared-everything-threads proposal",
                 offset,
             )?;
@@ -762,19 +806,24 @@ impl Module {
         Ok(())
     }
 
-    fn check_memory_type(&self, ty: &MemoryType, offset: u64) -> Result<()> {
+    fn check_memory_type<F: FeatureSet>(
+        &self,
+        features: F,
+        ty: &MemoryType,
+        offset: u64,
+    ) -> Result<()> {
         self.check_limits(ty.initial, ty.maximum, offset)?;
 
         if ty.memory64 {
             require_feature::memory64(
-                *self.features(),
+                features.features(),
                 "memory64 must be enabled for 64-bit memories",
                 offset,
             )?;
         }
         if ty.shared {
             require_feature::threads(
-                *self.features(),
+                features.features(),
                 "threads must be enabled for shared memories",
                 offset,
             )?;
@@ -782,7 +831,7 @@ impl Module {
 
         let page_size = if let Some(page_size_log2) = ty.page_size_log2 {
             require_feature::custom_page_sizes(
-                *self.features(),
+                features.features(),
                 "the custom page sizes proposal must be enabled to customize a memory's page size",
                 offset,
             )?;
@@ -842,17 +891,27 @@ impl Module {
             .collect::<Result<_>>()
     }
 
-    fn check_value_type(&self, ty: &mut ValType, offset: u64) -> Result<()> {
+    fn check_value_type<F: FeatureSet>(
+        &self,
+        features: F,
+        ty: &mut ValType,
+        offset: u64,
+    ) -> Result<()> {
         // The above only checks the value type for features.
         // We must check it if it's a reference.
         match ty {
-            ValType::Ref(rt) => self.check_ref_type(rt, offset),
-            _ => self.features.check_value_type(*ty, offset),
+            ValType::Ref(rt) => self.check_ref_type(features, rt, offset),
+            _ => features.features().check_value_type(*ty, offset),
         }
     }
 
-    fn check_ref_type(&self, ty: &mut RefType, offset: u64) -> Result<()> {
-        self.features.check_ref_type(*ty, offset)?;
+    fn check_ref_type<F: FeatureSet>(
+        &self,
+        features: F,
+        ty: &mut RefType,
+        offset: u64,
+    ) -> Result<()> {
+        features.features().check_ref_type(*ty, offset)?;
         let mut hty = ty.heap_type();
         self.check_heap_type(&mut hty, offset)?;
         *ty = RefType::new(ty.is_nullable(), hty).unwrap();
@@ -878,12 +937,22 @@ impl Module {
         }
     }
 
-    fn check_tag_type(&self, ty: &TagType, types: &TypeList, offset: u64) -> Result<()> {
-        require_feature::exceptions(self.features, "exceptions proposal not enabled", offset)?;
+    fn check_tag_type<F: FeatureSet>(
+        &self,
+        features: F,
+        ty: &TagType,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<()> {
+        require_feature::exceptions(
+            features.features(),
+            "exceptions proposal not enabled",
+            offset,
+        )?;
         let ty = self.func_type_at(ty.func_type_idx, types, offset)?;
         if !ty.results().is_empty() {
             require_feature::stack_switching(
-                self.features,
+                features.features(),
                 "invalid exception type: non-empty tag result type",
                 offset,
             )?;
@@ -891,11 +960,17 @@ impl Module {
         Ok(())
     }
 
-    fn check_global_type(&self, ty: &mut GlobalType, types: &TypeList, offset: u64) -> Result<()> {
-        self.check_value_type(&mut ty.content_type, offset)?;
+    fn check_global_type<F: FeatureSet>(
+        &self,
+        features: F,
+        ty: &mut GlobalType,
+        types: &TypeList,
+        offset: u64,
+    ) -> Result<()> {
+        self.check_value_type(features, &mut ty.content_type, offset)?;
         if ty.shared {
             require_feature::shared_everything_threads(
-                self.features,
+                features.features(),
                 "shared globals require the shared-everything-threads proposal",
                 offset,
             )?;
@@ -924,16 +999,16 @@ impl Module {
         Ok(())
     }
 
-    pub fn max_tables(&self) -> usize {
-        if self.features.reference_types() {
+    pub fn max_tables<F: FeatureSet>(&self, features: F) -> usize {
+        if features.features().reference_types() {
             MAX_WASM_TABLES
         } else {
             1
         }
     }
 
-    pub fn max_memories(&self) -> usize {
-        if self.features.multi_memory() {
+    pub fn max_memories<F: FeatureSet>(&self, features: F) -> usize {
+        if features.features().multi_memory() {
             MAX_WASM_MEMORIES
         } else {
             1
@@ -1028,10 +1103,6 @@ impl Module {
 }
 
 impl InternRecGroup for Module {
-    fn features(&self) -> &WasmFeatures {
-        &self.features
-    }
-
     fn add_type_id(&mut self, id: CoreTypeId) {
         self.types.push(id);
     }

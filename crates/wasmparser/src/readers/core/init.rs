@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, FromReader, OperatorsReader, Result};
+use crate::{BinaryReader, FeatureSet, FromReader, OperatorsReader, Result};
 use core::fmt;
 
 /// Represents an initialization expression.
@@ -47,8 +47,8 @@ impl<'a> ConstExpr<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for ConstExpr<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ConstExpr<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // FIXME(#188) ideally shouldn't need to skip here
         let reader = reader.skip(|reader| {
             let mut ops = OperatorsReader::new(reader.clone());
@@ -56,7 +56,9 @@ impl<'a> FromReader<'a> for ConstExpr<'a> {
             *reader = ops.get_binary_reader();
             Ok(())
         })?;
-        Ok(ConstExpr { reader })
+        Ok(ConstExpr {
+            reader: reader.erase_features(),
+        })
     }
 }
 

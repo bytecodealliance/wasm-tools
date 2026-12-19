@@ -16,8 +16,8 @@
 use core::mem;
 
 use crate::{
-    BinaryReader, Error, ExternalKind, FromReader, GlobalType, MemoryType, Result, SectionLimited,
-    SectionLimitedIntoIterWithOffsets, TableType, TagType,
+    BinaryReader, Error, ExternalKind, FeatureSet, FromReader, GlobalType, MemoryType, Result,
+    SectionLimited, SectionLimitedIntoIterWithOffsets, TableType, TagType,
 };
 
 /// Represents a reference to a type definition in a WebAssembly module.
@@ -87,8 +87,8 @@ pub struct ImportItemCompact<'a> {
 /// A reader for the import section of a WebAssembly module.
 pub type ImportSectionReader<'a> = SectionLimited<'a, Imports<'a>>;
 
-impl<'a> FromReader<'a> for Imports<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Imports<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let start = reader.original_position();
         let module = reader.read_string()?;
         let single_item_name = reader.read_string()?;
@@ -115,7 +115,7 @@ impl<'a> FromReader<'a> for Imports<'a> {
                 })?;
                 Ok(Imports::Compact1 {
                     module,
-                    items: SectionLimited::new(items)?,
+                    items: SectionLimited::new(items.erase_features())?,
                 })
             }
             ("", 0x7E) => {
@@ -140,7 +140,7 @@ impl<'a> FromReader<'a> for Imports<'a> {
                 Ok(Imports::Compact2 {
                     module,
                     ty,
-                    names: SectionLimited::new(names)?,
+                    names: SectionLimited::new(names.erase_features())?,
                 })
             }
             _ => Ok(Imports::Single(
@@ -155,8 +155,8 @@ impl<'a> FromReader<'a> for Imports<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for Import<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Import<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(Import {
             module: reader.read()?,
             name: reader.read()?,
@@ -165,8 +165,8 @@ impl<'a> FromReader<'a> for Import<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for ImportItemCompact<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ImportItemCompact<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(ImportItemCompact {
             name: reader.read()?,
             ty: reader.read()?,
@@ -174,8 +174,8 @@ impl<'a> FromReader<'a> for ImportItemCompact<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for TypeRef {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for TypeRef {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read()? {
             ExternalKind::Func => TypeRef::Func(reader.read_var_u32()?),
             ExternalKind::FuncExact => TypeRef::FuncExact(reader.read_var_u32()?),

@@ -15,7 +15,7 @@
 
 use crate::limits::{MAX_WASM_CATCHES, MAX_WASM_HANDLERS};
 use crate::prelude::*;
-use crate::{BinaryReader, Error, FromReader, Result, ValType};
+use crate::{BinaryReader, Error, FeatureSet, FromReader, Result, ValType, WasmFeatures};
 use core::{fmt, mem};
 
 /// Represents a block type.
@@ -449,8 +449,8 @@ impl<T> FrameStack for SingleFrameAdapter<'_, T> {
 /// This is necessary to enforce the syntactic requirements of the binary format.
 /// The BinaryReader can also be used to read the operators by providing an external [`FrameStack`] instance.
 #[derive(Clone)]
-pub struct OperatorsReader<'a> {
-    reader: BinaryReader<'a>,
+pub struct OperatorsReader<'a, F = WasmFeatures> {
+    reader: BinaryReader<'a, F>,
     stack: ControlStack,
 }
 
@@ -463,7 +463,7 @@ pub struct OperatorsReader<'a> {
 #[derive(Default)]
 pub struct OperatorsReaderAllocations(ControlStack);
 
-impl<'a> OperatorsReader<'a> {
+impl<'a, F: FeatureSet> OperatorsReader<'a, F> {
     /// Creates a new reader for an expression (instruction sequence).
     ///
     /// This method, in conjunction with [`OperatorsReader::into_allocations`],
@@ -471,7 +471,7 @@ impl<'a> OperatorsReader<'a> {
     /// individual expression or function body. Note that it is also sufficient
     /// to call this method with `Default::default()` if no prior allocations are
     /// available.
-    pub fn new(reader: BinaryReader<'a>) -> Self {
+    pub fn new(reader: BinaryReader<'a, F>) -> Self {
         Self::new_with_allocs(reader, Default::default())
     }
 
@@ -479,7 +479,7 @@ impl<'a> OperatorsReader<'a> {
     /// [`OperatorsReaderAllocations`] can be specified here to amortize the
     /// cost of them over multiple readers.
     pub fn new_with_allocs(
-        reader: BinaryReader<'a>,
+        reader: BinaryReader<'a, F>,
         mut allocs: OperatorsReaderAllocations,
     ) -> Self {
         allocs.0.clear();
@@ -491,7 +491,7 @@ impl<'a> OperatorsReader<'a> {
     }
 
     /// Get binary reader
-    pub fn get_binary_reader(&self) -> BinaryReader<'a> {
+    pub fn get_binary_reader(&self) -> BinaryReader<'a, F> {
         self.reader.clone()
     }
 
@@ -594,7 +594,7 @@ impl<'a> OperatorsReader<'a> {
     }
 
     /// Converts to an iterator of operators paired with offsets.
-    pub fn into_iter_with_offsets(self) -> OperatorsIteratorWithOffsets<'a> {
+    pub fn into_iter_with_offsets(self) -> OperatorsIteratorWithOffsets<'a, F> {
         OperatorsIteratorWithOffsets {
             reader: self,
             err: false,
@@ -628,15 +628,15 @@ impl<'a> OperatorsReader<'a> {
     }
 }
 
-impl<'a> FrameStack for OperatorsReader<'a> {
+impl<'a, F> FrameStack for OperatorsReader<'a, F> {
     fn current_frame(&self) -> Option<FrameKind> {
         self.stack.last()
     }
 }
 
-impl<'a> IntoIterator for OperatorsReader<'a> {
+impl<'a, F: FeatureSet> IntoIterator for OperatorsReader<'a, F> {
     type Item = Result<Operator<'a>>;
-    type IntoIter = OperatorsIterator<'a>;
+    type IntoIter = OperatorsIterator<'a, F>;
 
     /// Reads content of the code section.
     ///
@@ -667,12 +667,12 @@ impl<'a> IntoIterator for OperatorsReader<'a> {
 }
 
 /// An iterator over a function's operators.
-pub struct OperatorsIterator<'a> {
-    reader: OperatorsReader<'a>,
+pub struct OperatorsIterator<'a, F = WasmFeatures> {
+    reader: OperatorsReader<'a, F>,
     err: bool,
 }
 
-impl<'a> OperatorsIterator<'a> {
+impl<'a, F: FeatureSet> OperatorsIterator<'a, F> {
     /// Consumes this iterator and returns the underlying allocations.
     /// See [`OperatorsReader::into_allocations`].
     pub fn into_allocations(self) -> OperatorsReaderAllocations {
@@ -680,7 +680,7 @@ impl<'a> OperatorsIterator<'a> {
     }
 }
 
-impl<'a> Iterator for OperatorsIterator<'a> {
+impl<'a, F: FeatureSet> Iterator for OperatorsIterator<'a, F> {
     type Item = Result<Operator<'a>>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -694,12 +694,12 @@ impl<'a> Iterator for OperatorsIterator<'a> {
 }
 
 /// An iterator over a function's operators with offsets.
-pub struct OperatorsIteratorWithOffsets<'a> {
-    reader: OperatorsReader<'a>,
+pub struct OperatorsIteratorWithOffsets<'a, F = WasmFeatures> {
+    reader: OperatorsReader<'a, F>,
     err: bool,
 }
 
-impl<'a> OperatorsIteratorWithOffsets<'a> {
+impl<'a, F: FeatureSet> OperatorsIteratorWithOffsets<'a, F> {
     /// Consumes this iterator and returns the underlying allocations.
     /// See [`OperatorsReader::into_allocations`].
     pub fn into_allocations(self) -> OperatorsReaderAllocations {
@@ -707,7 +707,7 @@ impl<'a> OperatorsIteratorWithOffsets<'a> {
     }
 }
 
-impl<'a> Iterator for OperatorsIteratorWithOffsets<'a> {
+impl<'a, F: FeatureSet> Iterator for OperatorsIteratorWithOffsets<'a, F> {
     type Item = Result<(Operator<'a>, u64)>;
 
     /// Reads content of the code section with offsets.
@@ -912,8 +912,8 @@ pub enum Catch {
     AllRef { label: u32 },
 }
 
-impl<'a> FromReader<'a> for TryTable {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for TryTable {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let ty = reader.read_block_type()?;
         let catches = reader
             .read_iter(MAX_WASM_CATCHES, "catches")?
@@ -922,8 +922,8 @@ impl<'a> FromReader<'a> for TryTable {
     }
 }
 
-impl<'a> FromReader<'a> for Catch {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Catch {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x00 => Catch::One {
                 tag: reader.read_var_u32()?,
@@ -971,8 +971,8 @@ impl ResumeTable {
     }
 }
 
-impl<'a> FromReader<'a> for ResumeTable {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ResumeTable {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let handlers = reader
             .read_iter(MAX_WASM_HANDLERS, "resume table")?
             .collect::<Result<_>>()?;
@@ -981,8 +981,8 @@ impl<'a> FromReader<'a> for ResumeTable {
     }
 }
 
-impl<'a> FromReader<'a> for Handle {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Handle {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x00 => Handle::OnLabel {
                 tag: reader.read_var_u32()?,
@@ -1162,7 +1162,7 @@ impl<'a> VisitSimdOperator<'a> for IsEndOperatorVisitor {
     crate::for_each_visit_simd_operator!(define_visit_is_end_operator);
 }
 
-impl<'a> BinaryReader<'a> {
+impl<'a, F: FeatureSet> BinaryReader<'a, F> {
     /// Peeks at the next available `Operator`, given a borrowed `FrameStack`.
     ///
     /// # Errors

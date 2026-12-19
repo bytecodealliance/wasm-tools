@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, FromReader, Result, SectionLimited};
+use crate::{BinaryReader, FeatureSet, FromReader, Result, SectionLimited};
 
 /// A reader for the export section of a WebAssembly module.
 pub type ExportSectionReader<'a> = SectionLimited<'a, Export<'a>>;
@@ -48,8 +48,8 @@ pub struct Export<'a> {
     pub index: u32,
 }
 
-impl<'a> FromReader<'a> for Export<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Export<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(Export {
             name: reader.read_string()?,
             kind: match reader.read()? {
@@ -66,8 +66,8 @@ impl<'a> FromReader<'a> for Export<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for ExternalKind {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ExternalKind {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let offset = reader.original_position();
         let byte = reader.read_u8()?;
         BinaryReader::external_kind_from_byte(byte, offset)

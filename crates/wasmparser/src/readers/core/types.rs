@@ -21,7 +21,7 @@ use crate::limits::{
 use crate::prelude::*;
 #[cfg(feature = "validate")]
 use crate::types::CoreTypeId;
-use crate::{BinaryReader, Error, FromReader, Result, SectionLimited};
+use crate::{BinaryReader, Error, FeatureSet, FromReader, Result, SectionLimited};
 use core::cmp::Ordering;
 use core::fmt::{self, Debug};
 use core::hash::{Hash, Hasher};
@@ -1700,8 +1700,8 @@ impl AbstractHeapType {
     }
 }
 
-impl<'a> FromReader<'a> for StorageType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for StorageType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // NB: See `FromReader<'a> for ValType` for a table of how this
         // interacts with other value encodings.
         match reader.peek()? {
@@ -1718,8 +1718,8 @@ impl<'a> FromReader<'a> for StorageType {
     }
 }
 
-impl<'a> FromReader<'a> for ValType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ValType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // Decoding value types is sort of subtle because the space of what's
         // being decoded here is actually spread out across an number of
         // locations. This comment here is intended to serve as a bit of a
@@ -1809,8 +1809,8 @@ impl<'a> FromReader<'a> for ValType {
     }
 }
 
-impl<'a> FromReader<'a> for RefType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for RefType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // NB: See `FromReader<'a> for ValType` for a table of how this
         // interacts with other value encodings.
         let pos = reader.original_position();
@@ -1847,8 +1847,8 @@ impl<'a> FromReader<'a> for RefType {
     }
 }
 
-impl<'a> FromReader<'a> for HeapType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for HeapType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // Unconditionally read a `s33` value. If it's positive then that means
         // it fits in a `u32` meaning that this is a valid concrete type index.
         // If it's negative, however, then it must be an abstract heap type due
@@ -1898,8 +1898,8 @@ impl<'a> FromReader<'a> for HeapType {
     }
 }
 
-impl<'a> FromReader<'a> for AbstractHeapType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for AbstractHeapType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         use AbstractHeapType::*;
         match reader.read_u8()? {
             0x70 => Ok(Func),
@@ -2086,13 +2086,16 @@ impl<'a> TypeSectionReader<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for CompositeType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for CompositeType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         read_composite_type(reader.read_u8()?, reader)
     }
 }
 
-fn read_composite_type(opcode: u8, reader: &mut BinaryReader) -> Result<CompositeType, Error> {
+fn read_composite_type<F: FeatureSet>(
+    opcode: u8,
+    reader: &mut BinaryReader<'_, F>,
+) -> Result<CompositeType, Error> {
     // NB: See `FromReader<'a> for ValType` for a table of how this
     // interacts with other value encodings.
     let (shared, opcode) = if opcode == 0x65 {
@@ -2137,8 +2140,8 @@ fn read_composite_type(opcode: u8, reader: &mut BinaryReader) -> Result<Composit
     })
 }
 
-impl<'a> FromReader<'a> for RecGroup {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for RecGroup {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // NB: See `FromReader<'a> for ValType` for a table of how this
         // interacts with other value encodings.
         match reader.peek()? {
@@ -2161,8 +2164,8 @@ impl<'a> FromReader<'a> for RecGroup {
     }
 }
 
-impl<'a> FromReader<'a> for SubType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for SubType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         // NB: See `FromReader<'a> for ValType` for a table of how this
         // interacts with other value encodings.
         Ok(match reader.read_u8()? {
@@ -2202,8 +2205,8 @@ impl<'a> FromReader<'a> for SubType {
     }
 }
 
-impl<'a> FromReader<'a> for FuncType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for FuncType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let mut params_results = reader
             .read_iter(MAX_WASM_FUNCTION_PARAMS, "function params")?
             .collect::<Result<Vec<_>>>()?;
@@ -2217,8 +2220,8 @@ impl<'a> FromReader<'a> for FuncType {
     }
 }
 
-impl<'a> FromReader<'a> for FieldType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for FieldType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let element_type = reader.read()?;
         let mutable = reader.read_u8()?;
         Ok(FieldType {
@@ -2235,14 +2238,14 @@ impl<'a> FromReader<'a> for FieldType {
     }
 }
 
-impl<'a> FromReader<'a> for ArrayType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ArrayType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(ArrayType(FieldType::from_reader(reader)?))
     }
 }
 
-impl<'a> FromReader<'a> for StructType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for StructType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let fields = reader.read_iter(MAX_WASM_STRUCT_FIELDS, "struct fields")?;
         Ok(StructType {
             fields: fields.collect::<Result<_>>()?,
@@ -2250,8 +2253,8 @@ impl<'a> FromReader<'a> for StructType {
     }
 }
 
-impl<'a> FromReader<'a> for ContType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ContType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let idx = match u32::try_from(reader.read_var_s33()?) {
             Ok(idx) => idx,
             Err(_) => {

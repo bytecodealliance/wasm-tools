@@ -1,5 +1,6 @@
 use crate::{
-    BinaryReader, ComponentExternalKind, ComponentValType, FromReader, Result, SectionLimited,
+    BinaryReader, ComponentExternalKind, ComponentValType, FeatureSet, FromReader, Result,
+    SectionLimited,
 };
 use alloc::borrow::Cow;
 
@@ -12,8 +13,8 @@ pub enum TypeBounds {
     SubResource,
 }
 
-impl<'a> FromReader<'a> for TypeBounds {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for TypeBounds {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read_u8()? {
             0x00 => TypeBounds::Eq(reader.read()?),
             0x01 => TypeBounds::SubResource,
@@ -63,8 +64,8 @@ impl ComponentTypeRef {
     }
 }
 
-impl<'a> FromReader<'a> for ComponentTypeRef {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentTypeRef {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(match reader.read()? {
             ComponentExternalKind::Module => ComponentTypeRef::Module(reader.read()?),
             ComponentExternalKind::Func => ComponentTypeRef::Func(reader.read_var_u32()?),
@@ -85,8 +86,8 @@ pub struct ComponentImport<'a> {
     pub ty: ComponentTypeRef,
 }
 
-impl<'a> FromReader<'a> for ComponentImport<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentImport<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         Ok(ComponentImport {
             name: reader.read()?,
             ty: reader.read()?,
@@ -155,8 +156,8 @@ pub(crate) fn with_version_suffix<'a>(name: &'a str, version_suffix: Option<&str
     }
 }
 
-impl<'a> FromReader<'a> for ComponentExternName<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentExternName<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let has_options = match reader.read_u8()? {
             // This is the spec-required byte as of this time.
             0x00 => false,
@@ -233,8 +234,8 @@ enum ComponentNameOpt<'a> {
     ExternalId(&'a str),
 }
 
-impl<'a> FromReader<'a> for ComponentNameOpt<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for ComponentNameOpt<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         match reader.read_u8()? {
             0x00 => Ok(ComponentNameOpt::Implements(reader.read()?)),
             0x01 => Ok(ComponentNameOpt::VersionSuffix(reader.read()?)),

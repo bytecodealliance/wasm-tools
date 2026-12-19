@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-use crate::{BinaryReader, ConstExpr, FromReader, Result, SectionLimited, TableType};
+use crate::{BinaryReader, ConstExpr, FeatureSet, FromReader, Result, SectionLimited, TableType};
 
 /// A reader for the table section of a WebAssembly module.
 pub type TableSectionReader<'a> = SectionLimited<'a, Table<'a>>;
@@ -38,8 +38,8 @@ pub enum TableInit<'a> {
     Expr(ConstExpr<'a>),
 }
 
-impl<'a> FromReader<'a> for Table<'a> {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for Table<'a> {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let has_init_expr = if reader.peek()? == 0x40 {
             reader.read_u8()?;
             true
@@ -63,8 +63,8 @@ impl<'a> FromReader<'a> for Table<'a> {
     }
 }
 
-impl<'a> FromReader<'a> for TableType {
-    fn from_reader(reader: &mut BinaryReader<'a>) -> Result<Self> {
+impl<'a, F: FeatureSet> FromReader<'a, F> for TableType {
+    fn from_reader(reader: &mut BinaryReader<'a, F>) -> Result<Self> {
         let element_type = reader.read()?;
         let pos = reader.original_position();
         let flags = reader.read_u8()?;
