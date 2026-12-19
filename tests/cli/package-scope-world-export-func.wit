@@ -1,0 +1,13 @@
+// RUN: component embed --dummy --world w % | component wit
+
+// A world-level function using a package-scope type round-trips through the
+// component metadata encoding.
+package local:demo;
+
+record r {
+  a: u32,
+}
+
+world w {
+  export f: func() -> r;
+}

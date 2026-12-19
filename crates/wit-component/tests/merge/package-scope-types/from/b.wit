@@ -1,0 +1,14 @@
+package local:b;
+
+enum direction {
+  north,
+  south,
+}
+
+interface api {
+  heading: func() -> direction;
+}
+
+world w {
+  export api;
+}

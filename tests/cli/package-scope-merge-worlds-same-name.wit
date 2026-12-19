@@ -1,0 +1,32 @@
+// RUN: component embed --dummy --world w1 % | component embed --world a:b2/w2 % | component wit
+
+// Two packages each declare a package-scope type named `r`. Merging their
+// worlds keeps the two types distinct: `f1` still returns the `u32` record and
+// `f2` the `f32` one.
+package a:b1;
+
+record r {
+  a: u32,
+}
+
+interface i1 {
+  f1: func() -> r;
+}
+
+world w1 {
+  export i1;
+}
+
+package a:b2 {
+  record r {
+    a: f32,
+  }
+
+  interface i2 {
+    f2: func() -> r;
+  }
+
+  world w2 {
+    export i2;
+  }
+}

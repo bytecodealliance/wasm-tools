@@ -1,0 +1,16 @@
+// An unused top-level `use` of a foreign package-scope type is accepted.
+package local:consumer;
+
+use local:types/point;
+
+interface api {
+  f: func();
+}
+
+package local:types {
+  record point {
+    x: u32,
+  }
+
+  interface unused {}
+}

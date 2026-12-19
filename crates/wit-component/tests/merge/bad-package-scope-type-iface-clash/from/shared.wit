@@ -1,0 +1,9 @@
+package local:shared;
+
+interface point {
+  get: func() -> u32;
+}
+
+world w {
+  export point;
+}

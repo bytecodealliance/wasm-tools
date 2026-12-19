@@ -1,0 +1,15 @@
+package local:demo;
+
+flags style {
+  bold,
+  italic,
+}
+
+interface api {
+  /// A function may not shadow a package-scope type.
+  style: func() -> style;
+}
+
+world w {
+  export api;
+}

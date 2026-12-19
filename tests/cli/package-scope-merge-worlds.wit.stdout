@@ -1,0 +1,30 @@
+package root:root;
+
+world root {
+  export local:demo/a;
+  export local:demo/b;
+}
+package local:demo {
+  interface a {
+    record point {
+      x: u32,
+      y: u32,
+    }
+
+    move-to: func(p: point);
+  }
+  interface b {
+    record point {
+      x: u32,
+      y: u32,
+    }
+
+    place: func(p: point);
+  }
+  world wa {
+    export a;
+  }
+  world wb {
+    export b;
+  }
+}

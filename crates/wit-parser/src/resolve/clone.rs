@@ -226,7 +226,7 @@ impl<'a> Cloner<'a> {
         new.package = Some(self.new_package.unwrap_or_else(|| match self.new_owner {
             TypeOwner::Interface(id) => self.resolve.interfaces[id].package.unwrap(),
             TypeOwner::World(id) => self.resolve.worlds[id].package.unwrap(),
-            TypeOwner::None => unreachable!(),
+            TypeOwner::Package(_) | TypeOwner::None => unreachable!(),
         }));
         new.clone_of = Some(old_id);
         *id = self.resolve.interfaces.alloc(new);

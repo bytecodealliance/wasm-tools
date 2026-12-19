@@ -1,0 +1,183 @@
+{
+  "worlds": [
+    {
+      "name": "w",
+      "imports": {},
+      "exports": {
+        "interface-0": {
+          "interface": {
+            "id": 0
+          }
+        }
+      },
+      "package": 0
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "api",
+      "types": {
+        "maybe": 6,
+        "either": 7,
+        "pipe": 8,
+        "job": 9,
+        "table": 10
+      },
+      "functions": {
+        "f": {
+          "name": "f",
+          "kind": "freestanding",
+          "params": [],
+          "result": 11
+        }
+      },
+      "package": 0
+    }
+  ],
+  "types": [
+    {
+      "name": "pair",
+      "kind": {
+        "tuple": {
+          "types": [
+            "u32",
+            "u32"
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "maybe",
+      "kind": {
+        "option": 0
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "either",
+      "kind": {
+        "result": {
+          "ok": 0,
+          "err": "string"
+        }
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "pipe",
+      "kind": {
+        "stream": "u8"
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "job",
+      "kind": {
+        "future": 0
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "table",
+      "kind": {
+        "map": [
+          "string",
+          0
+        ]
+      },
+      "owner": {
+        "package": 0
+      }
+    },
+    {
+      "name": "maybe",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "either",
+      "kind": {
+        "type": 2
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "pipe",
+      "kind": {
+        "type": 3
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "job",
+      "kind": {
+        "type": 4
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": "table",
+      "kind": {
+        "type": 5
+      },
+      "owner": {
+        "interface": 0
+      }
+    },
+    {
+      "name": null,
+      "kind": {
+        "tuple": {
+          "types": [
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      },
+      "owner": null
+    }
+  ],
+  "packages": [
+    {
+      "name": "local:demo",
+      "interfaces": {
+        "api": 0
+      },
+      "worlds": {
+        "w": 0
+      },
+      "types": {
+        "pair": 0,
+        "maybe": 1,
+        "either": 2,
+        "pipe": 3,
+        "job": 4,
+        "table": 5
+      }
+    }
+  ]
+}

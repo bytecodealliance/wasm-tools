@@ -1,0 +1,63 @@
+{
+  "worlds": [],
+  "interfaces": [
+    {
+      "name": "unused",
+      "types": {},
+      "functions": {},
+      "package": 0
+    },
+    {
+      "name": "api",
+      "types": {},
+      "functions": {
+        "f": {
+          "name": "f",
+          "kind": "freestanding",
+          "params": []
+        }
+      },
+      "package": 1
+    }
+  ],
+  "types": [
+    {
+      "name": "point",
+      "kind": {
+        "record": {
+          "fields": [
+            {
+              "name": "x",
+              "type": "u32"
+            }
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      }
+    }
+  ],
+  "packages": [
+    {
+      "name": "local:types",
+      "interfaces": {
+        "unused": 0
+      },
+      "worlds": {},
+      "types": {
+        "point": 0
+      }
+    },
+    {
+      "name": "local:consumer",
+      "docs": {
+        "contents": "An unused top-level `use` of a foreign package-scope type is accepted."
+      },
+      "interfaces": {
+        "api": 1
+      },
+      "worlds": {}
+    }
+  ]
+}

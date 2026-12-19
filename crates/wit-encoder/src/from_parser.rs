@@ -1,9 +1,10 @@
 use crate::{
-    Accessor, Enum, Flags, Ident, Interface, InterfaceItem, Package, PackageName, Params, Record,
-    Resource, ResourceFunc, Result_, StandaloneFunc, Tuple, Type, TypeDef, TypeDefKind, Variant,
-    World, WorldItem,
+    Accessor, Enum, Flags, Ident, Interface, InterfaceItem, Package, PackageName, PackageUse,
+    Params, Record, Resource, ResourceFunc, Result_, StandaloneFunc, Tuple, Type, TypeDef,
+    TypeDefKind, Variant, World, WorldItem,
 };
 use id_arena::Id;
+use std::collections::BTreeSet;
 use wit_parser::PackageId;
 
 pub fn packages_from_parsed(resolve: &wit_parser::Resolve) -> Vec<Package> {
@@ -30,6 +31,26 @@ impl<'a> Converter<'a> {
 
     fn convert_package(&self, package_id: PackageId, package: &wit_parser::Package) -> Package {
         let mut output = Package::new(self.convert_package_name(&package.name));
+        let uses = self
+            .resolve
+            .package_type_uses(package_id)
+            .map(|(owner, name, local)| (name, local, owner))
+            .collect::<BTreeSet<_>>();
+        for (name, local, foreign_id) in uses {
+            let foreign = &self.resolve.packages[foreign_id];
+            let rename = (name != local).then(|| Ident::new(local.to_string()));
+            output.use_type(PackageUse::new(
+                self.convert_package_name(&foreign.name),
+                name.to_string(),
+                rename,
+            ));
+        }
+        for (_, id) in &package.types {
+            let type_def = self.resolve.types.get(*id).unwrap();
+            if let Some(type_def) = self.convert_type_def(type_def, *id) {
+                output.type_def(type_def);
+            }
+        }
         for (_, id) in &package.interfaces {
             let interface = self.resolve.interfaces.get(*id).unwrap();
             output.interface(self.convert_interface(
@@ -85,8 +106,7 @@ impl<'a> Converter<'a> {
                     }
                 }
                 wit_parser::WorldItem::Type { id, .. } => {
-                    let (target, item, rename) = self.convert_world_item_type(package_id, *id);
-                    output.use_type(target, item, rename)
+                    self.convert_world_type(package_id, owner, *id, &mut output)
                 }
             }
         }
@@ -113,8 +133,7 @@ impl<'a> Converter<'a> {
                     }
                 }
                 wit_parser::WorldItem::Type { id, .. } => {
-                    let (target, item, rename) = self.convert_world_item_type(package_id, *id);
-                    output.use_type(target, item, rename)
+                    self.convert_world_type(package_id, owner, *id, &mut output)
                 }
             }
         }
@@ -123,6 +142,61 @@ impl<'a> Converter<'a> {
         output.items_mut().sort();
 
         output
+    }
+
+    fn convert_world_type(
+        &self,
+        package_id: PackageId,
+        owner: wit_parser::TypeOwner,
+        type_id: wit_parser::TypeId,
+        output: &mut World,
+    ) {
+        let type_def = self.resolve.types.get(type_id).unwrap();
+        let underlying_type_def = self.underlying_type_def(type_def);
+        if let wit_parser::TypeOwner::Package(_) = underlying_type_def.owner {
+            if let Some(alias) = self.package_type_alias(package_id, type_def, underlying_type_def)
+            {
+                output.item(WorldItem::TypeDef(alias));
+            }
+            return;
+        }
+        // Types declared by this world, such as an alias of another type
+        // declared in the same world.
+        if underlying_type_def.owner == owner {
+            if let Some(type_def) = self.convert_type_def(type_def, type_id) {
+                output.item(WorldItem::TypeDef(type_def));
+            }
+            return;
+        }
+        let (target, item, rename) = self.convert_world_item_type(package_id, type_id);
+        output.use_type(target, item, rename)
+    }
+
+    /// Returns the `type local = target;` declaration needed for an alias of
+    /// a package-scope type, if any.
+    ///
+    /// Package-scope types are visible by name throughout their package, so a
+    /// same-named alias needs no declaration. Aliases of types from other
+    /// packages are provided by the package-level `use` statements.
+    fn package_type_alias(
+        &self,
+        package_id: PackageId,
+        type_def: &wit_parser::TypeDef,
+        underlying: &wit_parser::TypeDef,
+    ) -> Option<TypeDef> {
+        match underlying.owner {
+            wit_parser::TypeOwner::Package(pkg) if pkg == package_id => {}
+            _ => return None,
+        }
+        let local = type_def.name.as_ref()?;
+        let target = underlying.name.as_ref()?;
+        if local == target {
+            return None;
+        }
+        Some(TypeDef::new(
+            local.clone(),
+            TypeDefKind::Type(Type::named(target.clone())),
+        ))
     }
 
     fn convert_world_item_type(
@@ -171,7 +245,13 @@ impl<'a> Converter<'a> {
             let type_def = self.resolve.types.get(*type_id).unwrap();
             let underlying_type_def = self.underlying_type_def(&type_def);
 
-            if underlying_type_def.owner == owner {
+            if let wit_parser::TypeOwner::Package(_) = underlying_type_def.owner {
+                if let Some(alias) =
+                    self.package_type_alias(package_id, type_def, underlying_type_def)
+                {
+                    output.item(InterfaceItem::TypeDef(alias));
+                }
+            } else if underlying_type_def.owner == owner {
                 if let Some(type_def) = self.convert_type_def(type_def, *type_id) {
                     output.item(InterfaceItem::TypeDef(type_def));
                 }
@@ -384,7 +464,11 @@ impl<'a> Converter<'a> {
             wit_parser::TypeOwner::Interface(id) => {
                 &self.resolve.interfaces.get(*id).unwrap().functions
             }
-            wit_parser::TypeOwner::None => panic!("Resource has to have an owner"),
+            // Package-scope resources have no associated functions.
+            wit_parser::TypeOwner::Package(_) => return Resource::empty(),
+            wit_parser::TypeOwner::None => {
+                panic!("Resource has to have an owner")
+            }
         };
 
         let mut output = Resource::empty();

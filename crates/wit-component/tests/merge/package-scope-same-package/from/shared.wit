@@ -1,0 +1,20 @@
+package local:shared;
+
+record point {
+  x: u32,
+  y: u32,
+}
+
+flags style {
+  bold,
+  italic,
+}
+
+interface api {
+  move-to: func(p: point);
+  get-style: func() -> style;
+}
+
+world w {
+  export api;
+}

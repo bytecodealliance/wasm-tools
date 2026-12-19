@@ -1,0 +1,24 @@
+// RUN: component embed --dummy --world wa % | component embed --world wb % | component wit
+
+package local:demo;
+
+record point {
+  x: u32,
+  y: u32,
+}
+
+interface a {
+  move-to: func(p: point);
+}
+
+interface b {
+  place: func(p: point);
+}
+
+world wa {
+  export a;
+}
+
+world wb {
+  export b;
+}

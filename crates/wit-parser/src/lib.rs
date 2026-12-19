@@ -163,8 +163,9 @@ pub struct UnresolvedPackage {
     ///
     /// These foreign dependencies must be resolved to convert this unresolved
     /// package into a `Resolve`. The map here is keyed by the name of the
-    /// foreign package that this depends on, and the sub-map is keyed by an
-    /// interface name followed by the identifier within `self.interfaces`. The
+    /// foreign package that this depends on, and the sub-map is keyed by the
+    /// name of an interface, world, or package-scope type followed by its
+    /// stub within `self.interfaces`, `self.worlds`, or `self.types`. The
     /// fields of `self.interfaces` describes the required types that are from
     /// each foreign interface.
     pub foreign_deps: IndexMap<PackageName, IndexMap<String, (AstItem, Vec<Stability>)>>,
@@ -234,6 +235,9 @@ pub enum AstItem {
     Interface(InterfaceId),
     #[cfg_attr(feature = "serde", serde(serialize_with = "serialize_id"))]
     World(WorldId),
+    /// A package-scope type declaration.
+    #[cfg_attr(feature = "serde", serde(serialize_with = "serialize_id"))]
+    Type(TypeId),
 }
 
 /// A structure used to keep track of the name of a package, containing optional
@@ -733,6 +737,9 @@ pub enum TypeOwner {
     /// This type was defined within an `interface` block.
     #[cfg_attr(feature = "serde", serde(serialize_with = "serialize_id"))]
     Interface(InterfaceId),
+    /// This type was defined at package scope.
+    #[cfg_attr(feature = "serde", serde(serialize_with = "serialize_id"))]
+    Package(PackageId),
     /// This type wasn't inherently defined anywhere, such as a `list<T>`, which
     /// doesn't need an owner.
     #[cfg_attr(feature = "serde", serde(untagged, serialize_with = "serialize_none"))]
