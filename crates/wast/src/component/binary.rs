@@ -366,6 +366,21 @@ impl<'a> Encoder<'a> {
                         info.table.idx.into(),
                     );
                 }
+                CoreFuncKind::ArrayNewArray(info) => {
+                    self.core_func_names.push(name);
+                    self.funcs
+                        .array_new_array(info.dst.idx.into(), info.src.idx.into());
+                }
+                CoreFuncKind::ArrayNewMemory(info) => {
+                    self.core_func_names.push(name);
+                    self.funcs
+                        .array_new_memory(info.ty.idx.into(), info.memory.idx.into());
+                }
+                CoreFuncKind::ArrayNewTable(info) => {
+                    self.core_func_names.push(name);
+                    self.funcs
+                        .array_new_table(info.ty.idx.into(), info.table.idx.into());
+                }
                 CoreFuncKind::ThreadAvailableParallelism(info) => {
                     self.core_func_names.push(name);
                     self.funcs.thread_available_parallelism(info.shared);
@@ -1036,6 +1051,7 @@ impl From<&CanonOpt<'_>> for wasm_encoder::CanonicalOption {
             CanonOpt::PostReturn(f) => Self::PostReturn(f.idx.into()),
             CanonOpt::Async => Self::Async,
             CanonOpt::Callback(f) => Self::Callback(f.idx.into()),
+            CanonOpt::Gc => Self::Gc,
         }
     }
 }

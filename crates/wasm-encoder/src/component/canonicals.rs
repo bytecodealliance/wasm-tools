@@ -29,6 +29,9 @@ pub enum CanonicalOption {
     /// The function to use if the async lifting of a function should receive task/stream/future progress events
     /// using a callback.
     Callback(u32),
+    /// Use the GC variant of the canonical ABI, lowering component values into
+    /// GC objects rather than linear memory.
+    Gc,
 }
 
 impl Encode for CanonicalOption {
@@ -55,6 +58,9 @@ impl Encode for CanonicalOption {
             Self::Callback(idx) => {
                 sink.push(0x07);
                 idx.encode(sink);
+            }
+            Self::Gc => {
+                sink.push(0x08);
             }
         }
     }
@@ -178,6 +184,38 @@ impl CanonicalFunctionSection {
         self.bytes.push(shared as u8);
         ty_index.encode(&mut self.bytes);
         table_index.encode(&mut self.bytes);
+        self.num_added += 1;
+        self
+    }
+
+    /// Defines a function which creates a new array of type `dst_ty` from a
+    /// slice of an array of type `src_ty`.
+    ///
+    /// Both type indices are core type indices.
+    pub fn array_new_array(&mut self, dst_ty: u32, src_ty: u32) -> &mut Self {
+        self.bytes.push(0x43);
+        dst_ty.encode(&mut self.bytes);
+        src_ty.encode(&mut self.bytes);
+        self.num_added += 1;
+        self
+    }
+
+    /// Defines a function which creates a new array of type `ty` from a slice
+    /// of the core memory `memory`.
+    pub fn array_new_memory(&mut self, ty: u32, memory: u32) -> &mut Self {
+        self.bytes.push(0x44);
+        ty.encode(&mut self.bytes);
+        memory.encode(&mut self.bytes);
+        self.num_added += 1;
+        self
+    }
+
+    /// Defines a function which creates a new array of type `ty` from a slice
+    /// of the core table `table`.
+    pub fn array_new_table(&mut self, ty: u32, table: u32) -> &mut Self {
+        self.bytes.push(0x45);
+        ty.encode(&mut self.bytes);
+        table.encode(&mut self.bytes);
         self.num_added += 1;
         self
     }

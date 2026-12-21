@@ -989,6 +989,21 @@ pub mod component_utils {
             wasmparser::CanonicalFunction::ThreadAvailableParallelism { shared } => {
                 section.thread_available_parallelism(shared);
             }
+            wasmparser::CanonicalFunction::ArrayNewArray { dst_ty, src_ty } => {
+                let dst_ty = reencoder.type_index(dst_ty)?;
+                let src_ty = reencoder.type_index(src_ty)?;
+                section.array_new_array(dst_ty, src_ty);
+            }
+            wasmparser::CanonicalFunction::ArrayNewMemory { ty, memory } => {
+                let ty = reencoder.type_index(ty)?;
+                let memory = reencoder.memory_index(memory)?;
+                section.array_new_memory(ty, memory);
+            }
+            wasmparser::CanonicalFunction::ArrayNewTable { ty, table } => {
+                let ty = reencoder.type_index(ty)?;
+                let table = reencoder.table_index(table)?;
+                section.array_new_table(ty, table);
+            }
             wasmparser::CanonicalFunction::BackpressureInc => {
                 section.backpressure_inc();
             }
@@ -1441,6 +1456,7 @@ pub mod component_utils {
             wasmparser::CanonicalOption::Callback(u) => {
                 crate::component::CanonicalOption::Callback(reencoder.function_index(u)?)
             }
+            wasmparser::CanonicalOption::Gc => crate::component::CanonicalOption::Gc,
         })
     }
 

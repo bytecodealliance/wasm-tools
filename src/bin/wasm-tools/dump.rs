@@ -469,6 +469,9 @@ impl<'a> Dump<'a> {
                             | CanonicalFunction::ThreadSpawnRef { .. }
                             | CanonicalFunction::ThreadSpawnIndirect { .. }
                             | CanonicalFunction::ThreadAvailableParallelism { .. }
+                            | CanonicalFunction::ArrayNewArray { .. }
+                            | CanonicalFunction::ArrayNewMemory { .. }
+                            | CanonicalFunction::ArrayNewTable { .. }
                             | CanonicalFunction::BackpressureInc
                             | CanonicalFunction::BackpressureDec
                             | CanonicalFunction::TaskReturn { .. }

@@ -1,0 +1,26 @@
+{
+  "source_filename": "tests/cli/component-model/gc/array-new-feature.wast",
+  "commands": [
+    {
+      "type": "assert_invalid",
+      "line": 4,
+      "filename": "array-new-feature.0.wasm",
+      "module_type": "binary",
+      "text": "`array.new-array` requires the component model GC feature"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 10,
+      "filename": "array-new-feature.1.wasm",
+      "module_type": "binary",
+      "text": "`array.new-memory` requires the component model GC feature"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 16,
+      "filename": "array-new-feature.2.wasm",
+      "module_type": "binary",
+      "text": "`array.new-table` requires the component model GC feature"
+    }
+  ]
+}

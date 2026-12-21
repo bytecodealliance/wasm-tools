@@ -883,6 +883,7 @@ impl Printer<'_, '_> {
                     self.print_idx(&state.core.func_names, *idx)?;
                     self.end_group()?;
                 }
+                CanonicalOption::Gc => self.result.write_str("gc")?,
             }
         }
         Ok(())
@@ -986,6 +987,27 @@ impl Printer<'_, '_> {
                         me.print_idx(&state.core.type_names, func_ty_index)?;
                         me.result.write_str(" ")?;
                         me.print_idx(&state.core.table_names, table_index)
+                    })?;
+                }
+                CanonicalFunction::ArrayNewArray { dst_ty, src_ty } => {
+                    self.print_intrinsic(state, "canon array.new-array ", &|me, state| {
+                        me.print_idx(&state.core.type_names, dst_ty)?;
+                        me.result.write_str(" ")?;
+                        me.print_idx(&state.core.type_names, src_ty)
+                    })?;
+                }
+                CanonicalFunction::ArrayNewMemory { ty, memory } => {
+                    self.print_intrinsic(state, "canon array.new-memory ", &|me, state| {
+                        me.print_idx(&state.core.type_names, ty)?;
+                        me.result.write_str(" ")?;
+                        me.print_idx(&state.core.memory_names, memory)
+                    })?;
+                }
+                CanonicalFunction::ArrayNewTable { ty, table } => {
+                    self.print_intrinsic(state, "canon array.new-table ", &|me, state| {
+                        me.print_idx(&state.core.type_names, ty)?;
+                        me.result.write_str(" ")?;
+                        me.print_idx(&state.core.table_names, table)
                     })?;
                 }
                 CanonicalFunction::ThreadAvailableParallelism { shared } => {
