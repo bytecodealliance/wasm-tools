@@ -1463,7 +1463,10 @@ impl UnbundleOpts {
                 _ => continue,
             };
             modules_to_extract.push(if range.len() > self.threshold {
-                Some(&input[range])
+                let module = input
+                    .get(range)
+                    .context("core wasm module extends past the end of the component")?;
+                Some(module)
             } else {
                 None
             });

@@ -418,8 +418,11 @@ pub mod component_utils {
                 | wasmparser::Payload::ModuleSection {
                     unchecked_range, ..
                 } => {
-                    let skipped_len = (unchecked_range.end - unchecked_range.start) as usize;
-                    remaining = &remaining[skipped_len..];
+                    let skipped_len = unchecked_range.end - unchecked_range.start;
+                    remaining = usize::try_from(skipped_len)
+                        .ok()
+                        .and_then(|len| remaining.get(len..))
+                        .ok_or(Error::InvalidSectionSize)?;
                 }
                 _ => {}
             }
@@ -435,9 +438,14 @@ pub mod component_utils {
         payload: wasmparser::Payload<'_>,
         whole_component: &[u8],
     ) -> Result<(), Error<T::Error>> {
-        let convert_range = |file_range: &Range<u64>| {
+        let get_original_section = |file_range: Range<u64>| {
             // By assumption that `whole_component` is at parser offset 0
-            file_range.start as usize..file_range.end as usize
+            let start = usize::try_from(file_range.start).ok();
+            let end = usize::try_from(file_range.end).ok();
+            start
+                .zip(end)
+                .and_then(|(start, end)| whole_component.get(start..end))
+                .ok_or(Error::InvalidSectionSize)
         };
         match payload {
             wasmparser::Payload::Version {
@@ -513,7 +521,7 @@ pub mod component_utils {
                 reencoder.parse_component_submodule(
                     component,
                     parser,
-                    &whole_component[convert_range(&unchecked_range)],
+                    get_original_section(unchecked_range)?,
                 )?;
             }
             wasmparser::Payload::ComponentSection {
@@ -523,7 +531,7 @@ pub mod component_utils {
                 reencoder.parse_component_subcomponent(
                     component,
                     parser,
-                    &whole_component[convert_range(&unchecked_range)],
+                    get_original_section(unchecked_range)?,
                     whole_component,
                 )?;
             }
@@ -534,7 +542,7 @@ pub mod component_utils {
 
             other => match other.as_section() {
                 Some((id, range)) => {
-                    let section = &whole_component[convert_range(&range)];
+                    let section = get_original_section(range)?;
                     reencoder.parse_unknown_component_section(component, id, section)?;
                 }
                 None => unreachable!(),

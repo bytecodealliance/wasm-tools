@@ -585,6 +585,9 @@ pub enum Error<E = Infallible> {
     InvalidConstExpr,
     /// The code section size listed was not valid for the wasm binary provided.
     InvalidCodeSectionSize,
+    /// The size listed for a section, such as a nested module or component, was
+    /// not valid for the wasm binary provided.
+    InvalidSectionSize,
     /// There was a section that does not belong in a core wasm module.
     UnexpectedNonCoreModuleSection,
     /// There was a section that does not belong in a component module.
@@ -627,6 +630,7 @@ impl<E: core::fmt::Display> core::fmt::Display for Error<E> {
                 fmt.write_str("unsupported core type in a component")
             }
             Self::InvalidCodeSectionSize => fmt.write_str("invalid code section size"),
+            Self::InvalidSectionSize => fmt.write_str("invalid section size"),
         }
     }
 }
@@ -641,7 +645,8 @@ impl<E: 'static + StdError> StdError for Error<E> {
             | Self::UnexpectedNonCoreModuleSection
             | Self::UnexpectedNonComponentSection
             | Self::UnsupportedCoreTypeInComponent
-            | Self::InvalidCodeSectionSize => None,
+            | Self::InvalidCodeSectionSize
+            | Self::InvalidSectionSize => None,
         }
     }
 }
