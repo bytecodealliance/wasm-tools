@@ -1,0 +1,1 @@
+multiple libraries export `_start`: `bar.wasm` and `foo.wasm`
