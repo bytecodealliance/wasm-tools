@@ -283,6 +283,10 @@ struct Module<'a> {
     // a new index that has been discovered to be live and the function is what
     // walks the item's definition to find other items that it references.
     worklist: Vec<(u32, WorklistFunc<'a>)>,
+
+    // Set when an instruction that this pass doesn't support is visited. The
+    // visitor methods can't return an error so this is checked afterwards.
+    unsupported_instruction: Option<&'static str>,
 }
 
 struct Table<'a> {
@@ -576,6 +580,9 @@ impl<'a> Module<'a> {
         let mut ops = OperatorsReader::new(reader);
         while !ops.eof() {
             ops.visit_operator(self)?;
+            if let Some(name) = self.unsupported_instruction {
+                bail!("unsupported instruction `{name}` in adapter");
+            }
         }
         ops.finish()?;
         Ok(())
@@ -1083,11 +1090,11 @@ macro_rules! define_visit {
     (mark_live $self:ident $arg:ident array_size) => {};
     (mark_live $self:ident $arg:ident field_index) => {};
     (mark_live $self:ident $arg:ident ordering) => {};
-    (mark_live $self:ident $arg:ident try_table) => {unimplemented!();};
+    (mark_live $self:ident $arg:ident try_table) => {$self.unsupported_instruction = Some("try_table");};
     (mark_live $self:ident $arg:ident argument_index) => {};
     (mark_live $self:ident $arg:ident result_index) => {};
     (mark_live $self:ident $arg:ident cont_type_index) => {};
-    (mark_live $self:ident $arg:ident resume_table) => {unimplemented!();};
+    (mark_live $self:ident $arg:ident resume_table) => {$self.unsupported_instruction = Some("resume");};
 }
 
 impl<'a> VisitOperator<'a> for Module<'a> {
