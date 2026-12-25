@@ -1,0 +1,7 @@
+// parse-fail
+
+package foo:bar;
+
+interface foo {
+  type a = list<u32, 0>;
+}

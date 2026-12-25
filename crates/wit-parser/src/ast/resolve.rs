@@ -1288,6 +1288,12 @@ impl<'a> Resolver<'a> {
                 TypeDefKind::Map(key_ty, value_ty)
             }
             ast::Type::FixedLengthList(list) => {
+                if list.size == 0 {
+                    return Err(ParseError::new_syntax(
+                        list.span,
+                        "fixed-length lists must have more than zero elements".to_owned(),
+                    ));
+                }
                 let ty = self.resolve_type(&list.ty, stability)?;
                 TypeDefKind::FixedLengthList(ty, list.size)
             }
