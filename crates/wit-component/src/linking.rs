@@ -504,9 +504,8 @@ fn make_env_module<'a>(
         }
 
         if metadata.has_wasi_start {
-            if wasi_start.is_some() {
-                panic!("multiple libraries export {}", metadata::START);
-            }
+            // Checked in `Linker::encode`.
+            assert!(wasi_start.is_none());
             let index = get_and_increment(&mut function_count);
 
             types.ty().function(vec![], vec![]);
@@ -1787,11 +1786,22 @@ impl Linker {
         }
 
         {
-            let names = self
-                .libraries
-                .iter()
-                .map(|(name, ..)| name.as_str())
-                .collect_unique::<HashSet<_>>();
+            let mut names = HashSet::new();
+            for (name, ..) in &self.libraries {
+                if !names.insert(name.as_str()) {
+                    bail!("multiple libraries are named `{name}`");
+                }
+            }
+
+            let mut start_exporters = metadata.iter().filter(|m| m.has_wasi_start);
+            if let (Some(a), Some(b)) = (start_exporters.next(), start_exporters.next()) {
+                bail!(
+                    "multiple libraries export `{}`: `{}` and `{}`",
+                    metadata::START,
+                    a.name,
+                    b.name,
+                );
+            }
 
             let missing = metadata
                 .iter()

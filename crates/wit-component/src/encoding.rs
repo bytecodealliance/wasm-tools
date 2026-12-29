@@ -111,6 +111,10 @@ mod dedupe;
 pub(crate) use dedupe::ModuleImportMap;
 use wasm_metadata::AddMetadataField;
 
+fn missing_memory_error() -> anyhow::Error {
+    anyhow!("module does not export a memory named `memory`")
+}
+
 fn to_wasm_type(ty: &wasmparser::ValType) -> WasmType {
     match ty {
         wasmparser::ValType::I32 => WasmType::I32,
@@ -339,9 +343,9 @@ impl RequiredOptions {
         let mut iter = Iter::default();
 
         if self.contains(RequiredOptions::MEMORY) {
-            iter.push(CanonicalOption::Memory(memory_index.ok_or_else(|| {
-                anyhow!("module does not export a memory named `memory`")
-            })?));
+            iter.push(CanonicalOption::Memory(
+                memory_index.ok_or_else(missing_memory_error)?,
+            ));
         }
 
         if self.contains(RequiredOptions::REALLOC) {
@@ -1147,7 +1151,7 @@ impl<'a> EncodingState<'a> {
         let encoding = metadata
             .export_encodings
             .get(resolve, key, &func.name)
-            .unwrap();
+            .ok_or_else(|| anyhow!("missing component metadata for export of `{}`", func.name))?;
         let exports = self.info.exports_for(module);
         let realloc_index = if options.contains(RequiredOptions::REALLOC) {
             let realloc = exports.export_realloc_for(key, &func.name);
@@ -1525,10 +1529,12 @@ impl<'a> EncodingState<'a> {
             )?,
 
             ShimKind::WaitableSetWait => {
-                self.component.waitable_set_wait(self.memory_index.unwrap())
+                let memory = self.memory_index.ok_or_else(missing_memory_error)?;
+                self.component.waitable_set_wait(memory)
             }
             ShimKind::WaitableSetPoll => {
-                self.component.waitable_set_poll(self.memory_index.unwrap())
+                let memory = self.memory_index.ok_or_else(missing_memory_error)?;
+                self.component.waitable_set_poll(memory)
             }
             ShimKind::ErrorContextNew { encoding } => self
                 .component
@@ -1984,7 +1990,9 @@ impl<'a> EncodingState<'a> {
                     let encoding = metadata
                         .export_encodings
                         .get(resolve, key, &func.name)
-                        .unwrap();
+                        .ok_or_else(|| {
+                            anyhow!("missing component metadata for export of `{}`", func.name)
+                        })?;
                     Ok(self.materialize_shim_import(
                         shims,
                         &ShimKind::TaskReturn {

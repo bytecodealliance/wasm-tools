@@ -954,7 +954,7 @@ impl ImportMap {
         }
 
         if module == "env" {
-            if let Some(import) = names.env_import(name, ty) {
+            if let Some(import) = names.env_import(name, ty)? {
                 return Ok(import);
             }
         }
@@ -1917,7 +1917,7 @@ trait NameMangling {
     ) -> Option<TypeId>;
     fn world_key_name_and_abi<'a>(&self, name: &'a str) -> (&'a str, AbiVariant);
     fn interface_function_name_and_abi<'a>(&self, name: &'a str) -> (&'a str, AbiVariant);
-    fn env_import(&self, name: &str, ty: &FuncType) -> Option<Import>;
+    fn env_import(&self, name: &str, ty: &FuncType) -> Result<Option<Import>>;
 }
 
 /// Definition of the "standard" naming scheme which currently starts with
@@ -2235,8 +2235,8 @@ impl NameMangling for Standard {
     fn interface_function_name_and_abi<'a>(&self, name: &'a str) -> (&'a str, AbiVariant) {
         (name, AbiVariant::GuestImport)
     }
-    fn env_import(&self, _name: &str, _ty: &FuncType) -> Option<Import> {
-        None
+    fn env_import(&self, _name: &str, _ty: &FuncType) -> Result<Option<Import>> {
+        Ok(None)
     }
 }
 
@@ -2808,29 +2808,37 @@ impl NameMangling for Legacy {
             },
         )
     }
-    fn env_import(&self, name: &str, ty: &FuncType) -> Option<Import> {
-        match name {
-            "__wasm_get_stack_pointer" => {
-                let ty = *ty.results().get(0)?;
-                Some(Import::ContextGet { ty, slot: 0 })
-            }
-            "__wasm_set_stack_pointer" => {
-                let ty = *ty.params().get(0)?;
-                Some(Import::ContextSet { ty, slot: 0 })
-            }
+    fn env_import(&self, name: &str, ty: &FuncType) -> Result<Option<Import>> {
+        Ok(match name {
+            "__wasm_get_stack_pointer" => ty
+                .results()
+                .get(0)
+                .map(|ty| Import::ContextGet { ty: *ty, slot: 0 }),
+            "__wasm_set_stack_pointer" => ty
+                .params()
+                .get(0)
+                .map(|ty| Import::ContextSet { ty: *ty, slot: 0 }),
             // TLS handling is slightly different than above to handle
             // coop-threading-vs-not, so the exact resolution of this import is
             // deferred to later.
             "__wasm_get_tls_base" => {
-                let ty = *ty.results().get(0)?;
-                Some(Import::TlsBaseGet { ty })
+                let base_ty = match ty.results() {
+                    [t] if is_i32_or_i64(*t) => *t,
+                    _ => ValType::I32,
+                };
+                validate_func_sig(name, &FuncType::new([], [base_ty]), ty)?;
+                Some(Import::TlsBaseGet { ty: base_ty })
             }
             "__wasm_set_tls_base" => {
-                let ty = *ty.params().get(0)?;
-                Some(Import::TlsBaseSet { ty })
+                let base_ty = match ty.params() {
+                    [t] if is_i32_or_i64(*t) => *t,
+                    _ => ValType::I32,
+                };
+                validate_func_sig(name, &FuncType::new([base_ty], []), ty)?;
+                Some(Import::TlsBaseSet { ty: base_ty })
             }
             _ => None,
-        }
+        })
     }
 }
 
