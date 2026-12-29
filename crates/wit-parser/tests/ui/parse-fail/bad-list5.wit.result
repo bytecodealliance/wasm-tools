@@ -1,0 +1,5 @@
+fixed-length lists must have more than zero elements
+     --> tests/ui/parse-fail/bad-list5.wit:6:12
+      |
+    6 |   type a = list<u32, 0>;
+      |            ^---
