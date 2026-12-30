@@ -1,0 +1,32 @@
+package root:root;
+
+world root {
+  export a:b1/i1;
+  export a:b2/i2;
+}
+package a:b1 {
+  interface i1 {
+    record r {
+      a: u32,
+    }
+
+    f1: func() -> r;
+  }
+  world w1 {
+    export i1;
+  }
+}
+
+
+package a:b2 {
+  interface i2 {
+    record r {
+      a: f32,
+    }
+
+    f2: func() -> r;
+  }
+  world w2 {
+    export i2;
+  }
+}

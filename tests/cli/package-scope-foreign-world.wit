@@ -1,0 +1,17 @@
+// FAIL: component wit % --wat
+// RUN[embed]: component embed --dummy --world w % | component wit
+
+package local:consumer;
+
+use local:types/point;
+
+world w {
+  export origin: func() -> point;
+}
+
+package local:types {
+  record point {
+    x: u32,
+    y: u32,
+  }
+}

@@ -6,6 +6,9 @@ use std::mem;
 use wasm_encoder::*;
 use wit_parser::*;
 
+pub(super) const UNSUPPORTED_PACKAGE_TYPES: &str =
+    "encoding package-scope types to a WIT package binary is not yet supported";
+
 /// Encodes the given `package` within `resolve` to a binary WebAssembly
 /// representation.
 ///
@@ -76,7 +79,16 @@ pub fn encode_world(
     world_id: WorldId,
     canonical_names: bool,
 ) -> Result<ComponentType> {
-    let mut component = InterfaceEncoder::new(resolve);
+    encode_world_impl(resolve, world_id, canonical_names, false)
+}
+
+fn encode_world_impl(
+    resolve: &Resolve,
+    world_id: WorldId,
+    canonical_names: bool,
+    wit_package: bool,
+) -> Result<ComponentType> {
+    let mut component = InterfaceEncoder::new(resolve, wit_package);
     let world = &resolve.worlds[world_id];
     log::trace!("encoding world {}", world.name);
 
@@ -197,6 +209,10 @@ struct Encoder<'a> {
 
 impl Encoder<'_> {
     fn run(&mut self) -> Result<()> {
+        if !self.resolve.packages[self.package].types.is_empty() {
+            bail!(UNSUPPORTED_PACKAGE_TYPES);
+        }
+
         // Encode all interfaces as component types and then export them.
         for (name, &id) in self.resolve.packages[self.package].interfaces.iter() {
             let component_ty = self.encode_interface(id)?;
@@ -208,7 +224,7 @@ impl Encoder<'_> {
         // For each `world` encode it directly as a component and then create a
         // wrapper component that exports that component.
         for (name, &world) in self.resolve.packages[self.package].worlds.iter() {
-            let component_ty = encode_world(self.resolve, world, self.canonical_names)?;
+            let component_ty = encode_world_impl(self.resolve, world, self.canonical_names, true)?;
 
             let world = &self.resolve.worlds[world];
             let mut wrapper = ComponentType::new();
@@ -248,7 +264,7 @@ impl Encoder<'_> {
             }
         }
 
-        let mut encoder = InterfaceEncoder::new(self.resolve);
+        let mut encoder = InterfaceEncoder::new(self.resolve, true);
         for interface in interfaces {
             encoder.interface = Some(interface);
             let iface = &self.resolve.interfaces[interface];
@@ -302,6 +318,7 @@ impl Encoder<'_> {
 
 struct InterfaceEncoder<'a> {
     resolve: &'a Resolve,
+    wit_package: bool,
     outer: ComponentType,
     ty: Option<InstanceType>,
     type_encoding_maps: TypeEncodingMaps<'a>,
@@ -314,9 +331,10 @@ struct InterfaceEncoder<'a> {
 }
 
 impl InterfaceEncoder<'_> {
-    fn new(resolve: &Resolve) -> InterfaceEncoder<'_> {
+    fn new(resolve: &Resolve, wit_package: bool) -> InterfaceEncoder<'_> {
         InterfaceEncoder {
             resolve,
+            wit_package,
             outer: ComponentType::new(),
             ty: None,
             type_encoding_maps: Default::default(),
@@ -445,6 +463,9 @@ impl<'a> ValtypeEncoder<'a> for InterfaceEncoder<'a> {
     }
     fn interface(&self) -> Option<InterfaceId> {
         self.interface
+    }
+    fn encoding_wit_package(&self) -> bool {
+        self.wit_package
     }
     fn import_type(&mut self, owner: InterfaceId, id: TypeId) -> Result<u32> {
         let ty = &self.resolve.types[id];

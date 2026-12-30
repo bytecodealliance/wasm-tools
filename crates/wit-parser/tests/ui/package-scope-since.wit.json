@@ -1,0 +1,135 @@
+{
+  "worlds": [
+    {
+      "name": "w",
+      "imports": {},
+      "exports": {
+        "interface-0": {
+          "interface": {
+            "id": 0
+          }
+        }
+      },
+      "package": 0
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "api",
+      "types": {
+        "kept": 2,
+        "also-kept": 3
+      },
+      "functions": {
+        "f": {
+          "name": "f",
+          "kind": "freestanding",
+          "params": [
+            {
+              "name": "k",
+              "type": 2
+            }
+          ]
+        },
+        "g": {
+          "name": "g",
+          "kind": "freestanding",
+          "params": [
+            {
+              "name": "a",
+              "type": 3
+            }
+          ]
+        }
+      },
+      "package": 0
+    }
+  ],
+  "types": [
+    {
+      "name": "kept",
+      "kind": {
+        "record": {
+          "fields": [
+            {
+              "name": "x",
+              "type": "u32"
+            }
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      },
+      "stability": {
+        "stable": {
+          "since": "0.2.0"
+        }
+      }
+    },
+    {
+      "name": "also-kept",
+      "kind": {
+        "record": {
+          "fields": [
+            {
+              "name": "x",
+              "type": "u32"
+            }
+          ]
+        }
+      },
+      "owner": {
+        "package": 0
+      },
+      "stability": {
+        "stable": {
+          "since": "1.0.0"
+        }
+      }
+    },
+    {
+      "name": "kept",
+      "kind": {
+        "type": 0
+      },
+      "owner": {
+        "interface": 0
+      },
+      "stability": {
+        "stable": {
+          "since": "0.2.0"
+        }
+      }
+    },
+    {
+      "name": "also-kept",
+      "kind": {
+        "type": 1
+      },
+      "owner": {
+        "interface": 0
+      },
+      "stability": {
+        "stable": {
+          "since": "1.0.0"
+        }
+      }
+    }
+  ],
+  "packages": [
+    {
+      "name": "local:demo@1.0.0",
+      "interfaces": {
+        "api": 0
+      },
+      "worlds": {
+        "w": 0
+      },
+      "types": {
+        "kept": 0,
+        "also-kept": 1
+      }
+    }
+  ]
+}

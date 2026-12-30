@@ -1,0 +1,5 @@
+type `point` depends on itself
+     --> tests/ui/parse-fail/package-scope-self-use-cycle.wit:5:20
+      |
+    5 | type points = list<pt>;
+      |                    ^-

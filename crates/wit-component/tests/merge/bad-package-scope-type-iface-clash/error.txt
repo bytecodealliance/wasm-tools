@@ -1,0 +1,1 @@
+failed to merge package `local:shared` into existing copy: failed to add interface `point`: package already has a type or world with that name

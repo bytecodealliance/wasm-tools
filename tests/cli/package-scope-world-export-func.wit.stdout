@@ -1,0 +1,18 @@
+package root:root;
+
+world root {
+  record r {
+    a: u32,
+  }
+
+  export f: func() -> r;
+}
+package local:demo {
+  world w {
+    record r {
+      a: u32,
+    }
+
+    export f: func() -> r;
+  }
+}

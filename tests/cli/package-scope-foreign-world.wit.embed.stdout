@@ -1,0 +1,20 @@
+package root:root;
+
+world root {
+  record point {
+    x: u32,
+    y: u32,
+  }
+
+  export origin: func() -> point;
+}
+package local:consumer {
+  world w {
+    record point {
+      x: u32,
+      y: u32,
+    }
+
+    export origin: func() -> point;
+  }
+}

@@ -1,0 +1,18 @@
+package local:demo;
+
+use local:demo/point as pt;
+
+type points = list<pt>;
+
+record point {
+  x: u32,
+  y: u32,
+}
+
+interface api {
+  move-to: func(p: pt);
+}
+
+world w {
+  export api;
+}

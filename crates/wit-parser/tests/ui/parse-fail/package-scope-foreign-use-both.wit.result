@@ -1,0 +1,5 @@
+name `point` is used both as a type and as an interface or world
+     --> tests/ui/parse-fail/package-scope-foreign-use-both.wit:6:7
+      |
+    6 |   use point.{x};
+      |       ^----

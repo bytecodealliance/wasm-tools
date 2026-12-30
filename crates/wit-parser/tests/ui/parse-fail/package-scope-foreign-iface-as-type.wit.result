@@ -1,0 +1,5 @@
+name `api` is defined as an interface, not a type
+     --> tests/ui/parse-fail/package-scope-foreign-iface-as-type.wit:3:17
+      |
+    3 | use local:types/api;
+      |                 ^--

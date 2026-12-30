@@ -1,0 +1,8 @@
+package local:demo;
+
+use local:demo/point as pt;
+
+type points = list<pt>;
+record point {
+  children: points,
+}

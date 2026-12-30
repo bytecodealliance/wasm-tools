@@ -1,0 +1,13 @@
+package local:consumer;
+
+use local:types/point;
+
+world w {
+  import point;
+}
+
+package local:types {
+  record point {
+    x: u32,
+  }
+}

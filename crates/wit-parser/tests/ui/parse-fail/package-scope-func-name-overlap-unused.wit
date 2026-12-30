@@ -1,0 +1,13 @@
+package local:demo;
+
+flags style {
+  bold,
+  italic,
+}
+
+interface api {
+  /// A function may not shadow a package-scope type, even when its signature
+  /// never refers to that type.
+  style: func();
+  other: func() -> style;
+}

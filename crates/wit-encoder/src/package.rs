@@ -3,7 +3,7 @@ use std::ops::{Deref, DerefMut};
 
 use semver::Version;
 
-use crate::{Interface, Render, RenderOpts, World, ident::Ident};
+use crate::{Interface, Render, RenderOpts, TypeDef, World, ident::Ident};
 
 /// A WIT package.
 ///
@@ -41,6 +41,16 @@ impl Package {
     /// Add an `Interface` to the package
     pub fn interface(&mut self, interface: Interface) {
         self.items.push(PackageItem::Interface(interface))
+    }
+
+    /// Add a package-scope `TypeDef` to the package
+    pub fn type_def(&mut self, type_def: TypeDef) {
+        self.items.push(PackageItem::TypeDef(type_def))
+    }
+
+    /// Add a package-level `use` of a package-scope type of another package
+    pub fn use_type(&mut self, use_: PackageUse) {
+        self.items.push(PackageItem::Use(use_))
     }
 
     /// Add a `World` to the package
@@ -81,6 +91,12 @@ impl Package {
                 }
                 PackageItem::World(world) => {
                     world.render(f, opts)?;
+                }
+                PackageItem::TypeDef(type_def) => {
+                    type_def.render(f, opts)?;
+                }
+                PackageItem::Use(use_) => {
+                    write!(f, "{}{use_}\n", opts.spaces())?;
                 }
             }
         }
@@ -147,6 +163,62 @@ impl fmt::Display for NestedPackage {
 pub enum PackageItem {
     Interface(Interface),
     World(World),
+    /// A type declared at package scope, outside any interface or world.
+    TypeDef(TypeDef),
+    /// A package-level `use ns:pkg/name [as x];` of another package's
+    /// package-scope type.
+    Use(PackageUse),
+}
+
+/// A package-level `use` of a package-scope type declared in another package,
+/// such as `use ns:pkg/name@1.0.0 as local;`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+pub struct PackageUse {
+    package: PackageName,
+    item: Ident,
+    rename: Option<Ident>,
+}
+
+impl PackageUse {
+    /// Create a use of the package-scope type `item` of `package`.
+    pub fn new(package: PackageName, item: impl Into<Ident>, rename: Option<Ident>) -> Self {
+        Self {
+            package,
+            item: item.into(),
+            rename,
+        }
+    }
+
+    pub fn package(&self) -> &PackageName {
+        &self.package
+    }
+
+    pub fn item(&self) -> &Ident {
+        &self.item
+    }
+
+    pub fn rename(&self) -> Option<&Ident> {
+        self.rename.as_ref()
+    }
+}
+
+impl fmt::Display for PackageUse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "use {}:{}/{}",
+            self.package.namespace, self.package.name, self.item
+        )?;
+        if let Some(version) = &self.package.version {
+            write!(f, "@{version}")?;
+        }
+        if let Some(rename) = &self.rename {
+            write!(f, " as {rename}")?;
+        }
+        write!(f, ";")
+    }
 }
 
 /// A structure used to keep track of the name of a package, containing optional
