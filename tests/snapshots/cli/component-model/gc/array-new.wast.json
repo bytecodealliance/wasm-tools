@@ -1,0 +1,95 @@
+{
+  "source_filename": "tests/cli/component-model/gc/array-new.wast",
+  "commands": [
+    {
+      "type": "module",
+      "line": 3,
+      "filename": "array-new.0.wasm",
+      "module_type": "binary"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 56,
+      "filename": "array-new.1.wasm",
+      "module_type": "binary",
+      "text": "type index 0 is not an array type"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 63,
+      "filename": "array-new.2.wasm",
+      "module_type": "binary",
+      "text": "type index 0 is not an array type"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 70,
+      "filename": "array-new.3.wasm",
+      "module_type": "binary",
+      "text": "type index out of bounds"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 76,
+      "filename": "array-new.4.wasm",
+      "module_type": "binary",
+      "text": "source array element type `i8` is not a subtype of destination array element type `i16`"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 83,
+      "filename": "array-new.5.wasm",
+      "module_type": "binary",
+      "text": "source array element type `anyref` is not a subtype of destination array element type `eqref`"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 90,
+      "filename": "array-new.6.wasm",
+      "module_type": "binary",
+      "text": "destination array type must have immutable elements"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 96,
+      "filename": "array-new.7.wasm",
+      "module_type": "binary",
+      "text": "destination array type must have immutable elements"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 105,
+      "filename": "array-new.8.wasm",
+      "module_type": "binary",
+      "text": "destination array type must have immutable elements"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 114,
+      "filename": "array-new.9.wasm",
+      "module_type": "binary",
+      "text": "array element type `anyref` does not have a defined bit width"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 123,
+      "filename": "array-new.10.wasm",
+      "module_type": "binary",
+      "text": "unknown memory 0"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 129,
+      "filename": "array-new.11.wasm",
+      "module_type": "binary",
+      "text": "table element type `funcref` is not a subtype of array element type `anyref`"
+    },
+    {
+      "type": "assert_invalid",
+      "line": 138,
+      "filename": "array-new.12.wasm",
+      "module_type": "binary",
+      "text": "unknown table 0"
+    }
+  ]
+}

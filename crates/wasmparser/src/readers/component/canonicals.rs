@@ -29,6 +29,9 @@ pub enum CanonicalOption {
     /// The function to use if the async lifting of a function should receive task/stream/future progress events
     /// using a callback.
     Callback(u32),
+    /// Use the GC variant of the canonical ABI, lowering component values into
+    /// GC objects rather than linear memory.
+    Gc,
 }
 
 /// Represents a canonical function in a WebAssembly component.
@@ -88,6 +91,27 @@ pub enum CanonicalFunction {
     ThreadAvailableParallelism {
         /// Whether the built-in function itself is `shared`.
         shared: bool,
+    },
+    /// A function which creates a new array from a slice of another array.
+    ArrayNewArray {
+        /// The core type index of the array type to create.
+        dst_ty: u32,
+        /// The core type index of the array type to copy elements from.
+        src_ty: u32,
+    },
+    /// A function which creates a new array from a slice of a memory.
+    ArrayNewMemory {
+        /// The core type index of the array type to create.
+        ty: u32,
+        /// The index of the core memory to copy elements from.
+        memory: u32,
+    },
+    /// A function which creates a new array from a slice of a table.
+    ArrayNewTable {
+        /// The core type index of the array type to create.
+        ty: u32,
+        /// The index of the core table to copy elements from.
+        table: u32,
     },
     /// A function which tells the host to enable backpressure by incrementing
     /// the component's counter by 1.
@@ -460,6 +484,18 @@ impl<'a> FromReader<'a> for CanonicalFunction {
             0x42 => CanonicalFunction::ThreadAvailableParallelism {
                 shared: reader.read()?,
             },
+            0x43 => CanonicalFunction::ArrayNewArray {
+                dst_ty: reader.read()?,
+                src_ty: reader.read()?,
+            },
+            0x44 => CanonicalFunction::ArrayNewMemory {
+                ty: reader.read()?,
+                memory: reader.read()?,
+            },
+            0x45 => CanonicalFunction::ArrayNewTable {
+                ty: reader.read()?,
+                table: reader.read()?,
+            },
             x => return reader.invalid_leading_byte(x, "canonical function"),
         })
     }
@@ -496,6 +532,7 @@ impl<'a> FromReader<'a> for CanonicalOption {
             0x05 => CanonicalOption::PostReturn(reader.read_var_u32()?),
             0x06 => CanonicalOption::Async,
             0x07 => CanonicalOption::Callback(reader.read_var_u32()?),
+            0x08 => CanonicalOption::Gc,
             x => return reader.invalid_leading_byte(x, "canonical option"),
         })
     }

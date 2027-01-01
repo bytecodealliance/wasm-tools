@@ -565,6 +565,9 @@ pub mod kw {
     custom_keyword!(thread);
     custom_keyword!(thread_spawn_ref = "thread.spawn-ref");
     custom_keyword!(thread_spawn_indirect = "thread.spawn-indirect");
+    custom_keyword!(array_new_array = "array.new-array");
+    custom_keyword!(array_new_memory = "array.new-memory");
+    custom_keyword!(array_new_table = "array.new-table");
     custom_keyword!(thread_available_parallelism = "thread.available_parallelism");
     custom_keyword!(backpressure_inc = "backpressure.inc");
     custom_keyword!(backpressure_dec = "backpressure.dec");
@@ -594,6 +597,7 @@ pub mod kw {
     custom_keyword!(wait);
     custom_keyword!(definition);
     custom_keyword!(r#async = "async");
+    custom_keyword!(gc);
     custom_keyword!(callback);
     custom_keyword!(stream);
     custom_keyword!(future);
