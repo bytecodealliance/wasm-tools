@@ -1595,14 +1595,13 @@ fn env_exports<'a>(
 }
 
 /// Synthesize a module which contains trapping stub exports for the specified functions.
-fn make_stubs_module(missing: &[(&str, Export)]) -> Vec<u8> {
+fn make_stubs_module(missing: &[(&str, Export)]) -> Result<Vec<u8>> {
     let mut types = TypeSection::new();
     let mut exports = ExportSection::new();
     let mut functions = FunctionSection::new();
     let mut code = CodeSection::new();
-    for (offset, (_, export)) in missing.iter().enumerate() {
-        let offset = u32::try_from(offset).unwrap();
-
+    let mut seen = HashMap::new();
+    for (_, export) in missing {
         let Export {
             key:
                 ExportKey {
@@ -1615,6 +1614,13 @@ fn make_stubs_module(missing: &[(&str, Export)]) -> Vec<u8> {
             unreachable!();
         };
 
+        if let Some(previous) = seen.insert(*name, ty) {
+            if previous != ty {
+                bail!("incompatible types for missing function `{name}`");
+            }
+            continue;
+        }
+        let offset = functions.len();
         types.ty().function(
             ty.parameters.iter().copied().map(ValType::from),
             ty.results.iter().copied().map(ValType::from),
@@ -1637,9 +1643,9 @@ fn make_stubs_module(missing: &[(&str, Export)]) -> Vec<u8> {
     ));
 
     let module = module.finish();
-    wasmparser::validate(&module).unwrap();
+    wasmparser::validate(&module)?;
 
-    module
+    Ok(module)
 }
 
 /// Determine which of the specified libraries are transitively reachable at runtime, i.e. reachable from a
@@ -1860,8 +1866,9 @@ impl Linker {
                         .all(|(_, export)| export.flags.contains(SymbolFlags::BINDING_WEAK)))
             {
                 self.stub_missing_functions = false;
+                let stubs = make_stubs_module(&missing)?;
                 self.libraries
-                    .push((STUB_LIBRARY_NAME.into(), make_stubs_module(&missing), false));
+                    .push((STUB_LIBRARY_NAME.into(), stubs, false));
                 return self.encode();
             } else {
                 bail!(
