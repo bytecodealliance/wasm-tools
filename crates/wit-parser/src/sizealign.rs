@@ -146,10 +146,46 @@ impl ArchitectureSize {
         } else if self32 <= other32 && self64 <= other64 {
             *other
         } else {
-            // we can assume a combination of bytes and pointers, so align to at least pointer size
             let new32 = align_to(self32.max(other32), 4);
             let new64 = align_to(self64.max(other64), 8);
-            ArchitectureSize::new(new32 + new32 - new64, (new64 - new32) / 4)
+            let diff = new64 - new32;
+            ArchitectureSize::new(new32 - diff, diff / 4)
+        }
+    }
+
+    fn checked_size_wasm32(&self) -> Option<usize> {
+        self.pointers.checked_mul(4)?.checked_add(self.bytes)
+    }
+
+    fn checked_size_wasm64(&self) -> Option<usize> {
+        self.pointers.checked_mul(8)?.checked_add(self.bytes)
+    }
+
+    fn checked_add(self, rhs: ArchitectureSize) -> Option<ArchitectureSize> {
+        let res = ArchitectureSize::new(
+            self.bytes.checked_add(rhs.bytes)?,
+            self.pointers.checked_add(rhs.pointers)?,
+        );
+        res.checked_size_wasm64()?;
+        Some(res)
+    }
+
+    fn checked_max(&self, other: &Self) -> Option<Self> {
+        let self32 = self.checked_size_wasm32()?;
+        let self64 = self.checked_size_wasm64()?;
+        let other32 = other.checked_size_wasm32()?;
+        let other64 = other.checked_size_wasm64()?;
+        if self32 >= other32 && self64 >= other64 {
+            Some(*self)
+        } else if self32 <= other32 && self64 <= other64 {
+            Some(*other)
+        } else {
+            let new32 = checked_align_to(self32.max(other32), 4)?;
+            let new64 = checked_align_to(self64.max(other64), 8)?;
+            let diff = new64 - new32;
+            let res = ArchitectureSize::new(new32.checked_sub(diff)?, diff / 4);
+            res.checked_size_wasm64()?;
+            Some(res)
         }
     }
 
@@ -279,17 +315,22 @@ impl SizeAlign {
             TypeDefKind::FixedLengthList(t, size) => {
                 let field_align = self.align(t);
                 let field_size = self.size(t);
-                let bytes = field_size.bytes.checked_mul(*size as usize).ok_or_else(|| {
+                let list_overflow = || {
                     anyhow::anyhow!(
                         "size of fixed-length list of {size} elements overflows the target architecture's address space"
                     )
-                })?;
-                let pointers = field_size.pointers.checked_mul(*size as usize).ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "size of fixed-length list of {size} elements overflows the target architecture's address space"
-                    )
-                })?;
-                ElementInfo::new(ArchitectureSize::new(bytes, pointers), field_align)
+                };
+                let bytes = field_size
+                    .bytes
+                    .checked_mul(*size as usize)
+                    .ok_or_else(list_overflow)?;
+                let pointers = field_size
+                    .pointers
+                    .checked_mul(*size as usize)
+                    .ok_or_else(list_overflow)?;
+                let total = ArchitectureSize::new(bytes, pointers);
+                total.checked_size_wasm64().ok_or_else(list_overflow)?;
+                ElementInfo::new(total, field_align)
             }
             TypeDefKind::List(_) => {
                 ElementInfo::new(ArchitectureSize::new(0, 2), Alignment::Pointer)
@@ -297,20 +338,24 @@ impl SizeAlign {
             TypeDefKind::Map(_, _) => {
                 ElementInfo::new(ArchitectureSize::new(0, 2), Alignment::Pointer)
             }
-            TypeDefKind::Record(r) => self.record(r.fields.iter().map(|f| &f.ty)),
-            TypeDefKind::Tuple(t) => self.record(t.types.iter()),
+            TypeDefKind::Record(r) => self.checked_record(r.fields.iter().map(|f| &f.ty))?,
+            TypeDefKind::Tuple(t) => self.checked_record(t.types.iter())?,
             TypeDefKind::Flags(f) => match f.repr() {
                 FlagsRepr::U8 => int_size_align(Int::U8),
                 FlagsRepr::U16 => int_size_align(Int::U16),
                 FlagsRepr::U32(n) => ElementInfo::new(
-                    ArchitectureSize::new(n * 4, 0),
+                    ArchitectureSize::new(n.checked_mul(4).ok_or_else(layout_overflow_error)?, 0),
                     Alignment::Bytes(NonZeroUsize::new(4).unwrap()),
                 ),
             },
-            TypeDefKind::Variant(v) => self.variant(v.tag(), v.cases.iter().map(|c| c.ty.as_ref())),
-            TypeDefKind::Enum(e) => self.variant(e.tag(), []),
-            TypeDefKind::Option(t) => self.variant(Int::U8, [Some(t)]),
-            TypeDefKind::Result(r) => self.variant(Int::U8, [r.ok.as_ref(), r.err.as_ref()]),
+            TypeDefKind::Variant(v) => {
+                self.checked_variant(v.tag(), v.cases.iter().map(|c| c.ty.as_ref()))?
+            }
+            TypeDefKind::Enum(e) => self.checked_variant(e.tag(), [])?,
+            TypeDefKind::Option(t) => self.checked_variant(Int::U8, [Some(t)])?,
+            TypeDefKind::Result(r) => {
+                self.checked_variant(Int::U8, [r.ok.as_ref(), r.err.as_ref()])?
+            }
             // A borrow of a resource owned by `world` is represented as the
             // resource's rep, which is pointer-sized.
             TypeDefKind::Handle(Handle::Borrow(id)) if resolve.borrow_is_rep(world, *id) => {
@@ -401,15 +446,33 @@ impl SizeAlign {
         ElementInfo::new(align_to_arch(size, align), align)
     }
 
+    fn checked_record<'a>(
+        &self,
+        types: impl IntoIterator<Item = &'a Type>,
+    ) -> anyhow::Result<ElementInfo> {
+        let mut size = ArchitectureSize::default();
+        let mut align = Alignment::default();
+        for ty in types {
+            let field_size = self.size(ty);
+            let field_align = self.align(ty);
+            size = checked_align_to_arch(size, field_align)
+                .and_then(|aligned| aligned.checked_add(field_size))
+                .ok_or_else(layout_overflow_error)?;
+            align = align.max(field_align);
+        }
+        let final_size = checked_align_to_arch(size, align).ok_or_else(layout_overflow_error)?;
+        Ok(ElementInfo::new(final_size, align))
+    }
+
     pub fn params<'a>(&self, types: impl IntoIterator<Item = &'a Type>) -> ElementInfo {
         self.record(types.into_iter())
     }
 
-    fn variant<'a>(
+    fn checked_variant<'a>(
         &self,
         tag: Int,
         types: impl IntoIterator<Item = Option<&'a Type>>,
-    ) -> ElementInfo {
+    ) -> anyhow::Result<ElementInfo> {
         let ElementInfo {
             size: discrim_size,
             align: discrim_align,
@@ -418,15 +481,26 @@ impl SizeAlign {
         let mut case_align = Alignment::default();
         for ty in types {
             if let Some(ty) = ty {
-                case_size = case_size.max(&self.size(ty));
+                case_size = case_size
+                    .checked_max(&self.size(ty))
+                    .ok_or_else(layout_overflow_error)?;
                 case_align = case_align.max(self.align(ty));
             }
         }
         let align = discrim_align.max(case_align);
-        let discrim_aligned = align_to_arch(discrim_size, case_align);
-        let size_sum = discrim_aligned + case_size;
-        ElementInfo::new(align_to_arch(size_sum, align), align)
+        let discrim_aligned =
+            checked_align_to_arch(discrim_size, case_align).ok_or_else(layout_overflow_error)?;
+        let size_sum = discrim_aligned
+            .checked_add(case_size)
+            .ok_or_else(layout_overflow_error)?;
+        let final_size =
+            checked_align_to_arch(size_sum, align).ok_or_else(layout_overflow_error)?;
+        Ok(ElementInfo::new(final_size, align))
     }
+}
+
+fn layout_overflow_error() -> anyhow::Error {
+    anyhow::anyhow!("type size overflows the target architecture's address space")
 }
 
 fn int_size_align(i: Int) -> ElementInfo {
@@ -442,7 +516,40 @@ fn int_size_align(i: Int) -> ElementInfo {
 /// Increase `val` to a multiple of `align`;
 /// `align` must be a power of two
 pub(crate) fn align_to(val: usize, align: usize) -> usize {
-    (val + align - 1) & !(align - 1)
+    (val + (align - 1)) & !(align - 1)
+}
+
+fn checked_align_to(val: usize, align: usize) -> Option<usize> {
+    debug_assert!(align.is_power_of_two());
+    val.checked_add(align - 1).map(|v| v & !(align - 1))
+}
+
+fn checked_align_to_arch(val: ArchitectureSize, align: Alignment) -> Option<ArchitectureSize> {
+    let res = match align {
+        Alignment::Pointer => {
+            let new32 = checked_align_to(val.bytes, 4)?;
+            if new32 != checked_align_to(new32, 8)? {
+                ArchitectureSize::new(new32 - 4, val.pointers.checked_add(1)?)
+            } else {
+                ArchitectureSize::new(new32, val.pointers)
+            }
+        }
+        Alignment::Bytes(align_bytes) => {
+            let align_bytes = align_bytes.get();
+            if align_bytes > 4 && (val.pointers & 1) != 0 {
+                let new_bytes = checked_align_to(val.bytes, align_bytes)?;
+                if (new_bytes - val.bytes) >= 4 {
+                    ArchitectureSize::new(new_bytes - 8, val.pointers.checked_add(1)?)
+                } else {
+                    ArchitectureSize::new(new_bytes.checked_add(8)?, val.pointers - 1)
+                }
+            } else {
+                ArchitectureSize::new(checked_align_to(val.bytes, align_bytes)?, val.pointers)
+            }
+        }
+    };
+    res.checked_size_wasm64()?;
+    Some(res)
 }
 
 /// Increase `val` to a multiple of `align`, with special handling for pointers;
@@ -800,5 +907,260 @@ mod test {
             sizes.align(&imported),
             Alignment::Bytes(NonZeroUsize::new(4).unwrap())
         );
+    }
+
+    fn alloc_max_byte_type(resolve: &mut Resolve) -> Type {
+        #[cfg(target_pointer_width = "64")]
+        {
+            let a = resolve.types.alloc(TypeDef {
+                name: None,
+                kind: TypeDefKind::FixedLengthList(Type::U8, u32::MAX),
+                owner: crate::TypeOwner::None,
+                docs: Default::default(),
+                stability: Default::default(),
+                span: Default::default(),
+                external_id: Default::default(),
+            });
+            let b = resolve.types.alloc(TypeDef {
+                name: None,
+                kind: TypeDefKind::FixedLengthList(Type::Id(a), u32::MAX),
+                owner: crate::TypeOwner::None,
+                docs: Default::default(),
+                stability: Default::default(),
+                span: Default::default(),
+                external_id: Default::default(),
+            });
+            let c = resolve.types.alloc(TypeDef {
+                name: None,
+                kind: TypeDefKind::Tuple(crate::Tuple {
+                    types: vec![Type::Id(b), Type::Id(a), Type::Id(a)],
+                }),
+                owner: crate::TypeOwner::None,
+                docs: Default::default(),
+                stability: Default::default(),
+                span: Default::default(),
+                external_id: Default::default(),
+            });
+            Type::Id(c)
+        }
+        #[cfg(target_pointer_width = "32")]
+        {
+            let a = resolve.types.alloc(TypeDef {
+                name: None,
+                kind: TypeDefKind::FixedLengthList(Type::U8, u32::MAX),
+                owner: crate::TypeOwner::None,
+                docs: Default::default(),
+                stability: Default::default(),
+                span: Default::default(),
+                external_id: Default::default(),
+            });
+            Type::Id(a)
+        }
+    }
+
+    #[test]
+    fn aggregate_layout_overflow_returns_error() {
+        // Exact tuple overflow from #2824: b + a + a + u8 == 2^64 bytes on 64-bit.
+        let wit = "package test:test; interface i { type a = list<u8, 4294967295>; type b = list<a, 4294967295>; type c = tuple<b, a, a, u8>; } world w { import i; }";
+        let mut resolve = Resolve::default();
+        let pkg = resolve.push_str("poc.wit", wit).unwrap();
+        let world = resolve.select_world(&[pkg], Some("w")).unwrap();
+        let mut sizes = SizeAlign::default();
+        let err = sizes.fill(&resolve, world).unwrap_err();
+        assert!(err.to_string().contains("overflows"), "{err}");
+
+        // Exact usize::MAX byte tuple with align 1 must succeed without overflowing align_to.
+        let mut resolve = Resolve::default();
+        let max_ty = alloc_max_byte_type(&mut resolve);
+        let world = empty_world(&mut resolve);
+        let mut sizes = SizeAlign::default();
+        sizes.fill(&resolve, world).unwrap();
+        assert_eq!(sizes.size(&max_ty), ArchitectureSize::new(usize::MAX, 0));
+
+        // Record field alignment overflow before addition (align usize::MAX to 2 bytes).
+        let mut resolve = Resolve::default();
+        let max_ty = alloc_max_byte_type(&mut resolve);
+        resolve.types.alloc(TypeDef {
+            name: None,
+            kind: TypeDefKind::Record(crate::Record {
+                fields: vec![
+                    crate::Field {
+                        name: "x".to_string(),
+                        ty: max_ty,
+                        docs: Default::default(),
+                        span: Default::default(),
+                    },
+                    crate::Field {
+                        name: "y".to_string(),
+                        ty: Type::U16,
+                        docs: Default::default(),
+                        span: Default::default(),
+                    },
+                ],
+            }),
+            owner: crate::TypeOwner::None,
+            docs: Default::default(),
+            stability: Default::default(),
+            span: Default::default(),
+            external_id: Default::default(),
+        });
+        let world = empty_world(&mut resolve);
+        let mut sizes = SizeAlign::default();
+        assert!(sizes.fill(&resolve, world).is_err());
+
+        // Trailing record alignment overflow (fields sum to usize::MAX - 3, align 8 overflows).
+        let mut resolve = Resolve::default();
+        let tail_fields = {
+            #[cfg(target_pointer_width = "64")]
+            {
+                let a = resolve.types.alloc(TypeDef {
+                    name: None,
+                    kind: TypeDefKind::FixedLengthList(Type::U8, u32::MAX),
+                    owner: crate::TypeOwner::None,
+                    docs: Default::default(),
+                    stability: Default::default(),
+                    span: Default::default(),
+                    external_id: Default::default(),
+                });
+                let b = resolve.types.alloc(TypeDef {
+                    name: None,
+                    kind: TypeDefKind::FixedLengthList(Type::Id(a), u32::MAX),
+                    owner: crate::TypeOwner::None,
+                    docs: Default::default(),
+                    stability: Default::default(),
+                    span: Default::default(),
+                    external_id: Default::default(),
+                });
+                let c = resolve.types.alloc(TypeDef {
+                    name: None,
+                    kind: TypeDefKind::FixedLengthList(Type::U8, u32::MAX - 11),
+                    owner: crate::TypeOwner::None,
+                    docs: Default::default(),
+                    stability: Default::default(),
+                    span: Default::default(),
+                    external_id: Default::default(),
+                });
+                vec![Type::U64, Type::Id(b), Type::Id(a), Type::Id(c)]
+            }
+            #[cfg(target_pointer_width = "32")]
+            {
+                let c = resolve.types.alloc(TypeDef {
+                    name: None,
+                    kind: TypeDefKind::FixedLengthList(Type::U8, u32::MAX - 11),
+                    owner: crate::TypeOwner::None,
+                    docs: Default::default(),
+                    stability: Default::default(),
+                    span: Default::default(),
+                    external_id: Default::default(),
+                });
+                vec![Type::U64, Type::Id(c)]
+            }
+        };
+        resolve.types.alloc(TypeDef {
+            name: None,
+            kind: TypeDefKind::Tuple(crate::Tuple { types: tail_fields }),
+            owner: crate::TypeOwner::None,
+            docs: Default::default(),
+            stability: Default::default(),
+            span: Default::default(),
+            external_id: Default::default(),
+        });
+        let world = empty_world(&mut resolve);
+        let mut sizes = SizeAlign::default();
+        assert!(sizes.fill(&resolve, world).is_err());
+
+        // Variant/option/result discriminant + payload overflow.
+        for make_kind in [
+            |ty| TypeDefKind::Option(ty),
+            |ty| {
+                TypeDefKind::Result(crate::Result_ {
+                    ok: Some(ty),
+                    err: Some(Type::U8),
+                })
+            },
+            |ty| {
+                TypeDefKind::Variant(crate::Variant {
+                    cases: vec![
+                        crate::Case {
+                            name: "a".to_string(),
+                            ty: Some(ty),
+                            docs: Default::default(),
+                            span: Default::default(),
+                        },
+                        crate::Case {
+                            name: "b".to_string(),
+                            ty: Some(Type::U64),
+                            docs: Default::default(),
+                            span: Default::default(),
+                        },
+                    ],
+                })
+            },
+        ] {
+            let mut resolve = Resolve::default();
+            let max_ty = alloc_max_byte_type(&mut resolve);
+            resolve.types.alloc(TypeDef {
+                name: None,
+                kind: make_kind(max_ty),
+                owner: crate::TypeOwner::None,
+                docs: Default::default(),
+                stability: Default::default(),
+                span: Default::default(),
+                external_id: Default::default(),
+            });
+            let world = empty_world(&mut resolve);
+            let mut sizes = SizeAlign::default();
+            assert!(sizes.fill(&resolve, world).is_err());
+        }
+
+        // Pointer-bearing fixed-length list whose wasm64 byte size overflows usize.
+        let mut resolve = Resolve::default();
+        #[cfg(target_pointer_width = "64")]
+        {
+            let s1 = resolve.types.alloc(TypeDef {
+                name: None,
+                kind: TypeDefKind::FixedLengthList(Type::String, 1 << 30),
+                owner: crate::TypeOwner::None,
+                docs: Default::default(),
+                stability: Default::default(),
+                span: Default::default(),
+                external_id: Default::default(),
+            });
+            resolve.types.alloc(TypeDef {
+                name: None,
+                kind: TypeDefKind::FixedLengthList(Type::Id(s1), 1 << 30),
+                owner: crate::TypeOwner::None,
+                docs: Default::default(),
+                stability: Default::default(),
+                span: Default::default(),
+                external_id: Default::default(),
+            });
+        }
+        #[cfg(target_pointer_width = "32")]
+        {
+            resolve.types.alloc(TypeDef {
+                name: None,
+                kind: TypeDefKind::FixedLengthList(Type::String, 1 << 28),
+                owner: crate::TypeOwner::None,
+                docs: Default::default(),
+                stability: Default::default(),
+                span: Default::default(),
+                external_id: Default::default(),
+            });
+        }
+        let world = empty_world(&mut resolve);
+        let mut sizes = SizeAlign::default();
+        assert!(sizes.fill(&resolve, world).is_err());
+    }
+
+    #[test]
+    fn architecture_size_max_large_values() {
+        let half = 1usize << (usize::BITS - 1);
+        let a = ArchitectureSize::new(half + 12, 0);
+        let b = ArchitectureSize::new(half, 2);
+        let m = a.max(&b);
+        assert_eq!(m, ArchitectureSize::new(half + 8, 1));
+        assert_eq!(m.size_wasm32(), half + 12);
+        assert_eq!(m.size_wasm64(), half + 16);
     }
 }
